@@ -58,6 +58,21 @@ pub fn rotate_ip(proxy: &str, previous_ip: Option<&str>) -> Result<String, Strin
     if !warp_cli_exists() {
         return Err("Unlimited service CLI not found. Install Unlimited first.".to_string());
     }
+    // Manual-first: if warp-svc is already active (user-managed), do not block on
+    // enable/start commands; just rotate via warp-cli.
+    #[cfg(target_os = "linux")]
+    {
+        let active = Command::new("systemctl")
+            .args(["is-active", "warp-svc"])
+            .output()
+            .ok()
+            .map(|o| o.status.success())
+            .unwrap_or(false);
+        if !active {
+            // Best-effort enable/start for the button-click workflow.
+            let _ = run_privileged_shell("systemctl enable --now warp-svc");
+        }
+    }
     let mut last_seen: Option<String> = None;
     for _attempt in 1..=MAX_ATTEMPTS {
         let _ = Command::new(warp_cli_program()).arg("disconnect").output();
@@ -216,6 +231,7 @@ fn ensure_systemd_available() -> Result<(), String> {
 
 fn configure_unlimited_proxy() -> Result<String, String> {
     // Give the service a moment to come up before client config.
+    // If it's already up (manual warp-svc), this is harmless.
     thread::sleep(Duration::from_secs(1));
 
     let (reg_ok, reg_msg) = svc_cli_try(&[
@@ -273,6 +289,23 @@ pub fn enable_unlimited_service() -> Result<String, String> {
     #[cfg(target_os = "linux")]
     {
         ensure_systemd_available()?;
+
+        // Manual-first: if warp-svc is already active (e.g. user runs it manually as root),
+        // don't require sudo/systemctl; just configure the local proxy.
+        let already_active = Command::new("systemctl")
+            .args(["is-active", "warp-svc"])
+            .output()
+            .ok()
+            .map(|o| o.status.success())
+            .unwrap_or(false);
+
+        if already_active {
+            let config_msg = configure_unlimited_proxy()?;
+            return Ok(format!(
+                "Unlimited service already active (manual/system). {config_msg}"
+            ));
+        }
+
         run_privileged_shell("systemctl enable --now warp-svc")?;
         let active = Command::new("systemctl")
             .args(["is-active", "warp-svc"])
@@ -322,6 +355,14 @@ pub fn enable_unlimited_service() -> Result<String, String> {
 pub fn install_unlimited() -> Result<String, String> {
     #[cfg(target_os = "linux")]
     {
+        // Manual-first: if WARP CLI+service are already installed (e.g. user manages
+        // warp-svc manually with systemctl/sudo), skip package installation and just
+        // ensure the service is enabled + proxy is configured.
+        if warp_cli_exists() && warp_svc_installed() {
+            let enabled = enable_unlimited_service()?;
+            return Ok(format!("Unlimited already installed. {enabled}"));
+        }
+
         if !command_exists("apt-get") || !command_exists("dpkg") {
             return Err("Automatic install currently supports Debian/Ubuntu systems (apt-get + dpkg required).".to_string());
         }
