@@ -262,7 +262,7 @@ jobs:
           fi
           curl -fsSL -o appimagetool "$TOOL_URL"
           chmod +x appimagetool
-          ARCH=${{ matrix.arch }} ./appimagetool --appimage-extract-and-run AppDir dist/${{ matrix.appimage_asset }}
+          ARCH=${{ matrix.arch }} APPIMAGE_EXTRACT_AND_RUN=1 ./appimagetool --appimage-extract-and-run AppDir dist/${{ matrix.appimage_asset }}
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-linux-${{ matrix.arch }}
