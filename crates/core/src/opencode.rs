@@ -104,7 +104,68 @@ pub fn format_opencode_connection_report(r: &OpencodeConnectionReport) -> String
     msg
 }
 
+pub fn parse_env_lines(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for raw in text.lines() {
+        let line = raw
+            .trim()
+            .trim_matches(|c| c == '"' || c == ',' || c == '{' || c == '}');
+        if line.is_empty() {
+            continue;
+        }
+
+        // KEY=VALUE
+        if let Some((k, v)) = line.split_once('=') {
+            let k = k.trim().trim_matches('"').trim();
+            let v = v.trim().trim_matches('"').trim();
+            if !k.is_empty() && !v.is_empty() {
+                out.push(format!("{k}={v}"));
+            }
+            continue;
+        }
+
+        // KEY: VALUE (or JSON-style "KEY": "VALUE")
+        if let Some((k, v)) = line.split_once(':') {
+            let k = k.trim().trim_matches('"').trim();
+            let v = v.trim().trim_matches('"').trim();
+            if !k.is_empty() && !v.is_empty() && !k.contains(' ') {
+                out.push(format!("{k}={v}"));
+            }
+            continue;
+        }
+
+        // KEY VALUE
+        let parts: Vec<&str> = line.split_whitespace().collect();
+        if parts.len() == 2 && !parts[0].contains("http") {
+            out.push(format!(
+                "{}={}",
+                parts[0].trim_matches('"'),
+                parts[1].trim_matches('"')
+            ));
+        }
+    }
+    out
+}
+
+fn read_service_env() -> Option<Vec<String>> {
+    let out = Command::new("opencode")
+        .args(["service", "get", "env"])
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+    Some(parse_env_lines(&text))
+}
+
 fn read_pid_environ(pid: u64) -> Result<Vec<String>, String> {
+    // Prefer opencode service env (cross-platform, matches `opencode service set/get env`).
+    if let Some(vars) = read_service_env() {
+        let _ = pid;
+        return Ok(vars);
+    }
+
     #[cfg(target_os = "linux")]
     {
         let environ_path = format!("/proc/{pid}/environ");
@@ -127,73 +188,46 @@ fn read_pid_environ(pid: u64) -> Result<Vec<String>, String> {
     }
     #[cfg(windows)]
     {
-        // Best effort: check process-level proxy vars via PowerShell environment (current user/service may differ).
-        let out = Command::new("powershell")
-            .args([
-                "-NoProfile",
-                "-Command",
-                "Get-ChildItem Env: | ForEach-Object { \"$($_.Name)=$($_.Value)\" }",
-            ])
-            .output()
-            .map_err(|e| format!("failed to read environment via PowerShell: {e}"))?;
-        let text = String::from_utf8_lossy(&out.stdout).to_string();
-        return Ok(text
-            .lines()
-            .map(|l| l.trim().to_string())
-            .filter(|l| !l.is_empty())
-            .collect());
+        let _ = pid;
+        // Fallback when `opencode service get env` is unavailable.
+        // Process env for another PID is not reliably readable without extra tools on Windows.
+        return Err("could not read Opencode service env on Windows; ensure `opencode service get env` works".to_string());
     }
     #[allow(unreachable_code)]
     Err("Unsupported platform".to_string())
 }
 
-fn socket_counts_for_pid(pid: u64) -> (bool, String, usize, usize) {
-    if command_exists("ss") {
-        let ss_out = Command::new("ss")
-            .args(["-tnp"])
-            .output()
-            .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
-            .unwrap_or_default();
-        let (p, d) = count_proxy_sockets_from_ss(&ss_out, pid);
-        return (true, "ss".to_string(), p, d);
-    }
-    if command_exists("lsof") {
-        let out = Command::new("lsof")
-            .args(["-nP", "-p", &pid.to_string(), "-iTCP", "-sTCP:ESTABLISHED"])
-            .output()
-            .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
-            .unwrap_or_default();
-        let mut proxied = 0usize;
-        let mut direct = 0usize;
-        for line in out.lines() {
-            if line.contains("127.0.0.1:40000") || line.contains("[::1]:40000") {
-                proxied += 1;
+pub fn parse_socket_counts(text: &str, pid: u64, tool: &str) -> (usize, usize) {
+    match tool {
+        "ss" => count_proxy_sockets_from_ss(text, pid),
+        "lsof" => {
+            let mut proxied = 0usize;
+            let mut direct = 0usize;
+            for line in text.lines() {
+                if line.contains("127.0.0.1:40000") || line.contains("[::1]:40000") {
+                    proxied += 1;
+                }
+                let is_loopback = line.contains("127.0.0.1") || line.contains("[::1]");
+                let is_web_port = line.contains(":443") || line.contains(":80");
+                if !is_loopback && is_web_port {
+                    direct += 1;
+                }
             }
-            let is_loopback = line.contains("127.0.0.1") || line.contains("[::1]");
-            let is_web_port = line.contains(":443") || line.contains(":80");
-            if !is_loopback && is_web_port {
-                direct += 1;
-            }
+            (proxied, direct)
         }
-        return (true, "lsof".to_string(), proxied, direct);
-    }
-    #[cfg(windows)]
-    {
-        if command_exists("netstat") {
-            let out = Command::new("netstat")
-                .args(["-ano"])
-                .output()
-                .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
-                .unwrap_or_default();
+        "netstat" => {
             let pid_s = pid.to_string();
             let mut proxied = 0usize;
             let mut direct = 0usize;
-            for line in out.lines() {
+            for line in text.lines() {
                 let cols: Vec<&str> = line.split_whitespace().collect();
                 if cols.len() < 5 {
                     continue;
                 }
                 if cols[0].to_lowercase() != "tcp" {
+                    continue;
+                }
+                if !line.to_uppercase().contains("ESTABLISHED") {
                     continue;
                 }
                 if cols.last().copied() != Some(pid_s.as_str()) {
@@ -210,7 +244,41 @@ fn socket_counts_for_pid(pid: u64) -> (bool, String, usize, usize) {
                     direct += 1;
                 }
             }
-            return (true, "netstat".to_string(), proxied, direct);
+            (proxied, direct)
+        }
+        _ => (0, 0),
+    }
+}
+
+fn socket_counts_for_pid(pid: u64) -> (bool, String, usize, usize) {
+    if command_exists("ss") {
+        let ss_out = Command::new("ss")
+            .args(["-tnp"])
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
+            .unwrap_or_default();
+        let (p, d) = parse_socket_counts(&ss_out, pid, "ss");
+        return (true, "ss".to_string(), p, d);
+    }
+    if command_exists("lsof") {
+        let out = Command::new("lsof")
+            .args(["-nP", "-p", &pid.to_string(), "-iTCP", "-sTCP:ESTABLISHED"])
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
+            .unwrap_or_default();
+        let (p, d) = parse_socket_counts(&out, pid, "lsof");
+        return (true, "lsof".to_string(), p, d);
+    }
+    #[cfg(windows)]
+    {
+        if command_exists("netstat") {
+            let out = Command::new("netstat")
+                .args(["-ano"])
+                .output()
+                .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
+                .unwrap_or_default();
+            let (p, d) = parse_socket_counts(&out, pid, "netstat");
+            return (true, "netstat".to_string(), p, d);
         }
     }
     (false, "none".to_string(), 0, 0)

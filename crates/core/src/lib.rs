@@ -8,7 +8,7 @@ pub use config::*;
 #[allow(unused_imports)]
 pub use opencode::{
     OpencodeConnectionReport, count_proxy_sockets_from_ss, format_opencode_connection_report,
-    has_proxy_env, parse_opencode_pid,
+    has_proxy_env, parse_env_lines, parse_opencode_pid, parse_socket_counts,
 };
 pub use opencode::{check_opencode_connection, connect_opencode_proxy, disconnect_opencode_proxy};
 pub use platform::{is_pid_running, stop_running_process};
@@ -132,5 +132,25 @@ mod tests {
             socket_check_tool: "ss".into(),
         });
         assert!(msg.contains("Connect Opencode To Opencode Unlimited"));
+    }
+
+    #[test]
+    fn parse_env_lines_accepts_service_output() {
+        let vars = parse_env_lines(
+            "HTTP_PROXY=http://127.0.0.1:40000\nHTTPS_PROXY=http://127.0.0.1:40000\n",
+        );
+        assert!(has_proxy_env(&vars, OPENCODE_PROXY));
+        let vars2 = parse_env_lines(
+            "\"HTTP_PROXY\": \"http://127.0.0.1:40000\",\n\"HTTPS_PROXY\": \"http://127.0.0.1:40000\"",
+        );
+        assert!(has_proxy_env(&vars2, OPENCODE_PROXY));
+    }
+
+    #[test]
+    fn parse_socket_counts_netstat_detects_proxy_and_direct() {
+        let text = "  TCP    10.0.0.2:5555    1.1.1.1:443      ESTABLISHED     99\n  TCP    10.0.0.2:5556    127.0.0.1:40000  ESTABLISHED     99\n";
+        let (proxied, direct) = parse_socket_counts(text, 99, "netstat");
+        assert_eq!(proxied, 1);
+        assert_eq!(direct, 1);
     }
 }
