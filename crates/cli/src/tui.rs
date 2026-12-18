@@ -15,13 +15,8 @@ use std::time::{Duration, Instant};
 
 #[derive(Clone)]
 enum Msg {
-    Refreshed {
-        service: String,
-        status: String,
-    },
-    Rotated {
-        status: String,
-    },
+    Refreshed { service: String, status: String },
+    Rotated { status: String },
     Error(String),
     UpdateDone(String),
     UpdateError(String),
@@ -211,7 +206,7 @@ fn run_loop(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> Result<(),
                         KeyCode::Char('q') | KeyCode::Esc => {
                             app.should_quit = true;
                         }
-                                            KeyCode::Char('c') => {
+                        KeyCode::Char('c') => {
                             if !app.is_changing
                                 && !app.is_updating
                                 && !app.is_installing_unlimited
@@ -221,7 +216,9 @@ fn run_loop(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> Result<(),
                             }
                         }
                         KeyCode::Char('u') => {
-                            if !app.is_updating && !app.is_installing_unlimited && !app.is_enabling_unlimited
+                            if !app.is_updating
+                                && !app.is_installing_unlimited
+                                && !app.is_enabling_unlimited
                             {
                                 start_update(&mut app, tx.clone());
                             }
@@ -365,7 +362,6 @@ fn run_loop(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> Result<(),
     Ok(())
 }
 
-
 fn format_deps() -> String {
     let deps = core::check_dependencies();
     let mut parts = Vec::new();
@@ -394,7 +390,11 @@ fn spawn_status(tx: mpsc::Sender<Msg>) {
 }
 
 fn start_update(app: &mut AppState, tx: mpsc::Sender<Msg>) {
-    if app.is_updating || app.is_installing_unlimited || app.is_enabling_unlimited || app.is_opencode_action {
+    if app.is_updating
+        || app.is_installing_unlimited
+        || app.is_enabling_unlimited
+        || app.is_opencode_action
+    {
         return;
     }
     app.is_updating = true;

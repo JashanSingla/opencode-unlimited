@@ -1,0 +1,31 @@
+# OpenCode Unlimited release asset names (publish only what CI builds/tests)
+
+## Linux
+opencode-unlimited-linux-arm64.tar.gz
+opencode-unlimited-linux-x64.tar.gz
+opencode-unlimited-linux-x64-baseline.tar.gz
+opencode-unlimited-desktop-linux-arm64.AppImage
+opencode-unlimited-desktop-linux-x86_64.AppImage
+opencode-unlimited-desktop-linux-arm64.deb
+opencode-unlimited-desktop-linux-amd64.deb
+opencode-unlimited-desktop-linux-aarch64.rpm
+opencode-unlimited-desktop-linux-x86_64.rpm
+
+## Windows
+opencode-unlimited-windows-arm64.zip
+opencode-unlimited-windows-x64.zip
+opencode-unlimited-windows-x64-baseline.zip
+opencode-unlimited-desktop-win-arm64.exe
+opencode-unlimited-desktop-win-x64.exe
+
+## macOS
+opencode-unlimited-darwin-arm64.zip
+opencode-unlimited-darwin-x64.zip
+opencode-unlimited-darwin-x64-baseline.zip
+opencode-unlimited-desktop-mac-arm64.dmg
+opencode-unlimited-desktop-mac-arm64.zip
+opencode-unlimited-desktop-mac-x64.dmg
+opencode-unlimited-desktop-mac-x64.zip
+
+## Additional
+SHA256SUMS
