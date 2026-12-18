@@ -1,0 +1,110 @@
+pub mod config;
+pub mod opencode;
+pub mod platform;
+pub mod update;
+pub mod warp;
+
+pub use config::*;
+#[allow(unused_imports)]
+pub use opencode::{
+    OpencodeConnectionReport, count_proxy_sockets_from_ss, format_opencode_connection_report,
+    has_proxy_env, parse_opencode_pid,
+};
+pub use opencode::{check_opencode_connection, connect_opencode_proxy, disconnect_opencode_proxy};
+pub use platform::{is_pid_running, stop_running_process};
+pub use update::{
+    AppComponent, current_version, detect_component, detect_install_kind, fetch_latest_release,
+    is_newer_version, normalize_version, perform_update,
+};
+#[allow(unused_imports)]
+pub use update::{InstallKind, ReleaseAsset, ReleaseInfo, select_release_asset};
+#[allow(unused_imports)]
+pub use warp::{
+    DependencyStatus, check_dependencies, enable_unlimited_service, install_curl,
+    install_unlimited, rotate_ip, service_status,
+};
+
+// Re-export tests module names used before? no. Keep core tests in warp/update/opencode if needed.
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_version_nums_handles_prefix_and_suffix() {
+        assert_eq!(super::update::normalize_version("v1.2.3"), "1.2.3");
+        assert!(super::update::is_newer_version("v1.2.4", "1.2.3"));
+        assert!(!super::update::is_newer_version("1.2.3", "1.2.3"));
+    }
+
+    #[test]
+    fn select_release_asset_picks_matching_suffix() {
+        let release = ReleaseInfo {
+            tag_name: "v1.0.0".into(),
+            html_url: None,
+            assets: vec![
+                ReleaseAsset {
+                    name: "opencode-unlimited-desktop-linux-x86_64.AppImage".into(),
+                    browser_download_url: "https://example.com/appimage".into(),
+                },
+                ReleaseAsset {
+                    name: "opencode-unlimited-desktop-linux-amd64.deb".into(),
+                    browser_download_url: "https://example.com/deb".into(),
+                },
+                ReleaseAsset {
+                    name: "opencode-unlimited-linux-x64.tar.gz".into(),
+                    browser_download_url: "https://example.com/cli".into(),
+                },
+            ],
+        };
+        let asset = super::update::select_release_asset_for(
+            &release,
+            InstallKind::Deb,
+            super::update::AppComponent::Desktop,
+        )
+        .unwrap();
+        assert_eq!(asset.name, "opencode-unlimited-desktop-linux-amd64.deb");
+        let cli = super::update::select_release_asset_for(
+            &release,
+            InstallKind::Standalone,
+            super::update::AppComponent::Cli,
+        )
+        .unwrap();
+        assert!(cli.name.starts_with("opencode-unlimited-linux-"));
+    }
+
+    #[test]
+    fn parse_opencode_pid_accepts_number() {
+        let pid = parse_opencode_pid("{\"pid\":12345}").unwrap();
+        assert_eq!(pid, 12345);
+    }
+
+    #[test]
+    fn has_proxy_env_requires_http_and_https() {
+        let vars = vec![
+            "HTTP_PROXY=http://127.0.0.1:40000".to_string(),
+            "HTTPS_PROXY=http://127.0.0.1:40000".to_string(),
+        ];
+        assert!(has_proxy_env(&vars, OPENCODE_PROXY));
+    }
+
+    #[test]
+    fn count_proxy_sockets_detects_proxy_and_direct() {
+        let ss = "ESTAB 0 0 10.0.0.2:5555 1.1.1.1:443 users:((\"opencode\",pid=99,fd=3))\nESTAB 0 0 10.0.0.2:5556 127.0.0.1:40000 users:((\"opencode\",pid=99,fd=4))\n";
+        let (proxied, direct) = count_proxy_sockets_from_ss(ss, 99);
+        assert_eq!(proxied, 1);
+        assert_eq!(direct, 1);
+    }
+
+    #[test]
+    fn format_report_handles_missing_socket_tool() {
+        let msg = format_opencode_connection_report(&OpencodeConnectionReport {
+            pid: 1,
+            env_ok: true,
+            proxied: 0,
+            direct: 0,
+            socket_check_available: false,
+            socket_check_tool: "none".into(),
+        });
+        assert!(msg.contains("socket check unavailable"));
+    }
+}

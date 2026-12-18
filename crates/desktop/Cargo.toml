@@ -1,0 +1,11 @@
+[package]
+name = "opencode-unlimited-desktop"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+gpui.workspace = true
+opencode-unlimited-core.workspace = true

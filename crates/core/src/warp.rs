@@ -1,0 +1,343 @@
+use crate::config::{MAX_ATTEMPTS, TRACE_URL};
+use crate::platform::{command_exists, run_privileged_shell};
+use std::process::Command;
+use std::thread;
+use std::time::Duration;
+
+pub fn fetch_ip(proxy: &str) -> Result<String, String> {
+    let client = reqwest::blocking::Client::builder()
+        .proxy(reqwest::Proxy::all(proxy).map_err(|e| format!("invalid proxy {proxy}: {e}"))?)
+        .timeout(Duration::from_secs(10))
+        .build()
+        .map_err(|e| format!("failed to build HTTP client: {e}"))?;
+    let text = client
+        .get(TRACE_URL)
+        .send()
+        .map_err(|e| format!("failed to fetch trace: {e}"))?
+        .error_for_status()
+        .map_err(|e| format!("trace request failed: {e}"))?
+        .text()
+        .map_err(|e| format!("failed to read trace body: {e}"))?;
+    for line in text.lines() {
+        if let Some(ip) = line.strip_prefix("ip=") {
+            let ip = ip.trim();
+            if !ip.is_empty() {
+                return Ok(ip.to_string());
+            }
+        }
+    }
+    Err("could not parse IP from Cloudflare trace response".to_string())
+}
+
+pub fn service_status() -> String {
+    let output = Command::new("warp-cli").args(["status"]).output();
+    match output {
+        Ok(out) => {
+            let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            if !text.is_empty() {
+                return text
+                    .lines()
+                    .find(|l| !l.trim().is_empty())
+                    .unwrap_or("unknown")
+                    .trim()
+                    .to_string();
+            }
+            let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+            if !err.is_empty() {
+                return err;
+            }
+            "unknown".to_string()
+        }
+        Err(e) => format!("Unlimited service CLI unavailable: {e}"),
+    }
+}
+
+pub fn rotate_ip(proxy: &str, previous_ip: Option<&str>) -> Result<String, String> {
+    if !command_exists("warp-cli") {
+        return Err("Unlimited service CLI not found. Install Unlimited first.".to_string());
+    }
+    let mut last_seen: Option<String> = None;
+    for _attempt in 1..=MAX_ATTEMPTS {
+        let _ = Command::new("warp-cli").arg("disconnect").output();
+        let _ = Command::new("warp-cli").arg("connect").output();
+        thread::sleep(Duration::from_secs(1));
+        match fetch_ip(proxy) {
+            Ok(current) => {
+                let changed = match previous_ip {
+                    Some(prev) => current != prev,
+                    None => true,
+                };
+                if changed {
+                    return Ok(current);
+                }
+                last_seen = Some(current);
+            }
+            Err(_) => {}
+        }
+    }
+    match last_seen {
+        Some(ip) => Ok(ip),
+        None => {
+            fetch_ip(proxy).map_err(|e| format!("failed to fetch IP after rotation attempts: {e}"))
+        }
+    }
+}
+
+fn run_user_cmd(program: &str, args: &[&str]) -> Result<String, String> {
+    let out = Command::new(program)
+        .args(args)
+        .output()
+        .map_err(|e| format!("failed to run {program}: {e}"))?;
+    let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+    let text = if !stdout.is_empty() {
+        stdout
+    } else {
+        stderr.clone()
+    };
+    if out.status.success() {
+        Ok(text)
+    } else {
+        Err(if !stderr.is_empty() {
+            stderr
+        } else {
+            format!("{program} exited with {}", out.status)
+        })
+    }
+}
+
+fn svc_cli_try(args_list: &[&[&str]]) -> (bool, String) {
+    let mut last = String::new();
+    for args in args_list {
+        match run_user_cmd("warp-cli", args) {
+            Ok(out) => return (true, out),
+            Err(e) => last = e,
+        }
+    }
+    (false, last)
+}
+
+fn ensure_systemd_available() -> Result<(), String> {
+    if !command_exists("systemctl") {
+        return Err("systemctl is required to manage the Unlimited service on Linux.".to_string());
+    }
+    Ok(())
+}
+
+pub fn enable_unlimited_service() -> Result<String, String> {
+    #[cfg(target_os = "linux")]
+    {
+        ensure_systemd_available()?;
+        run_privileged_shell("systemctl enable --now warp-svc")?;
+        let active = Command::new("systemctl")
+            .args(["is-active", "warp-svc"])
+            .output()
+            .ok()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .unwrap_or_default();
+        return Ok(if active == "active" {
+            "Unlimited service enabled (active).".to_string()
+        } else {
+            format!(
+                "Enable command completed (service: {}).",
+                if active.is_empty() {
+                    "unknown"
+                } else {
+                    &active
+                }
+            )
+        });
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = run_privileged_shell(
+            "launchctl enable system/com.cloudflare.1dot1dot1dot1.macos 2>/dev/null || true; launchctl kickstart -k system/com.cloudflare.1dot1dot1dot1.macos 2>/dev/null || true",
+        );
+        return Ok("Enable/start command sent for Cloudflare WARP service (macOS).".to_string());
+    }
+    #[cfg(windows)]
+    {
+        let _ = run_privileged_shell(
+            "sc.exe config CloudflareWARP start= auto; sc.exe start CloudflareWARP",
+        );
+        return Ok("Enable/start command sent for Cloudflare WARP service (Windows).".to_string());
+    }
+    #[allow(unreachable_code)]
+    Err("Unsupported platform".to_string())
+}
+
+pub fn install_unlimited() -> Result<String, String> {
+    #[cfg(target_os = "linux")]
+    {
+        if !command_exists("apt-get") || !command_exists("dpkg") {
+            return Err("Automatic install currently supports Debian/Ubuntu systems (apt-get + dpkg required).".to_string());
+        }
+        ensure_systemd_available()?;
+        let script = r#"
+set -Eeuo pipefail
+export DEBIAN_FRONTEND=noninteractive
+if ! command -v apt-get >/dev/null 2>&1; then echo "Error: Ubuntu/Debian-based system required." >&2; exit 1; fi
+apt-get update
+apt-get install -y curl ca-certificates gnupg lsb-release
+install -d -m 0755 /usr/share/keyrings
+curl -fsSL https://pkg.cloudflareclient.com/pubkey.gpg | gpg --yes --dearmor --output /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg
+chmod 0644 /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg
+CODENAME="$(lsb_release -cs)"
+echo "deb [signed-by=/usr/share/keyrings/cloudflare-warp-archive-keyring.gpg] https://pkg.cloudflareclient.com/ ${CODENAME} main" > /etc/apt/sources.list.d/cloudflare-client.list
+apt-get update
+apt-get install -y cloudflare-warp
+systemctl enable --now warp-svc
+"#;
+        run_privileged_shell(script)?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let script = r#"
+set -Eeuo pipefail
+TMP="/tmp/Cloudflare_WARP.pkg"
+curl -fL "https://1111-releases.cloudflareclient.com/mac/latest" -o "$TMP"
+installer -pkg "$TMP" -target /
+rm -f "$TMP"
+launchctl kickstart -k system/com.cloudflare.1dot1dot1dot1.macos 2>/dev/null || true
+"#;
+        run_privileged_shell(script)?;
+    }
+    #[cfg(windows)]
+    {
+        let script = r#"
+$ErrorActionPreference = "Stop"
+$tmp = Join-Path $env:TEMP "Cloudflare_WARP.msi"
+Invoke-WebRequest -Uri "https://1111-releases.cloudflareclient.com/windows/latest" -OutFile $tmp
+Start-Process msiexec.exe -Wait -ArgumentList "/i `"$tmp`" /qn"
+Remove-Item $tmp -Force -ErrorAction SilentlyContinue
+Start-Service CloudflareWARP -ErrorAction SilentlyContinue
+"#;
+        run_privileged_shell(script)?;
+    }
+
+    thread::sleep(Duration::from_secs(1));
+    let (reg_ok, reg_msg) = svc_cli_try(&[
+        &["--accept-tos", "registration", "new"],
+        &["--accept-tos", "register"],
+        &["registration", "new"],
+        &["register"],
+    ]);
+    let (port_ok, port_msg) = svc_cli_try(&[
+        &["--accept-tos", "proxy", "port", "40000"],
+        &["proxy", "port", "40000"],
+    ]);
+    let (mode_ok, mode_msg) =
+        svc_cli_try(&[&["--accept-tos", "mode", "proxy"], &["mode", "proxy"]]);
+    let (connect_ok, _connect_msg) = svc_cli_try(&[&["--accept-tos", "connect"], &["connect"]]);
+
+    if !command_exists("warp-cli") {
+        return Err(
+            "Install finished but `warp-cli` was not found. Open Cloudflare WARP once, then retry."
+                .to_string(),
+        );
+    }
+    let mut msg = "Installation done. Unlimited installed.".to_string();
+    msg.push_str(if reg_ok {
+        " Registration ok."
+    } else {
+        " Registration may need manual step."
+    });
+    msg.push_str(if port_ok && mode_ok {
+        " Proxy set to 127.0.0.1:40000."
+    } else {
+        " Proxy config may need manual step."
+    });
+    if connect_ok {
+        msg.push_str(" Connected.");
+    }
+    if !reg_ok || !port_ok || !mode_ok {
+        let detail = [
+            (!reg_ok).then_some(reg_msg),
+            (!port_ok).then_some(port_msg),
+            (!mode_ok).then_some(mode_msg),
+        ]
+        .into_iter()
+        .flatten()
+        .find(|s| !s.is_empty());
+        if let Some(d) = detail {
+            msg.push_str(&format!(
+                " ({})",
+                d.lines().next().unwrap_or("check service")
+            ));
+        }
+    }
+    Ok(msg)
+}
+
+#[allow(dead_code)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct DependencyStatus {
+    pub name: String,
+    pub ok: bool,
+    pub detail: String,
+}
+
+#[allow(dead_code)]
+pub fn check_dependencies() -> Vec<DependencyStatus> {
+    let mut names = vec!["warp-cli", "curl", "opencode"];
+    #[cfg(target_os = "linux")]
+    {
+        names.extend(["warp-svc", "ss"]);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        names.extend(["lsof"]);
+    }
+    #[cfg(windows)]
+    {
+        names.extend(["netstat"]);
+    }
+    names
+        .into_iter()
+        .map(|name| {
+            let ok = command_exists(name);
+            DependencyStatus {
+                name: name.to_string(),
+                ok,
+                detail: if ok {
+                    "Installed".to_string()
+                } else {
+                    "Missing".to_string()
+                },
+            }
+        })
+        .collect()
+}
+
+#[allow(dead_code)]
+pub fn install_curl() -> Result<String, String> {
+    #[cfg(target_os = "linux")]
+    {
+        if !command_exists("apt-get") || !command_exists("dpkg") {
+            return Err("Automatic install currently supports Debian/Ubuntu systems (apt-get + dpkg required).".to_string());
+        }
+        run_privileged_shell(
+            "DEBIAN_FRONTEND=noninteractive apt-get update && apt-get install -y curl",
+        )?;
+        if command_exists("curl") {
+            return Ok("curl installed.".to_string());
+        }
+        return Err("curl install command completed but curl is still missing".to_string());
+    }
+    #[cfg(target_os = "macos")]
+    {
+        return Err(
+            "curl is usually preinstalled on macOS. Install Xcode Command Line Tools if missing."
+                .to_string(),
+        );
+    }
+    #[cfg(windows)]
+    {
+        return Err(
+            "curl is usually preinstalled on Windows 10+. Install curl manually if missing."
+                .to_string(),
+        );
+    }
+    #[allow(unreachable_code)]
+    Err("Unsupported platform".to_string())
+}

@@ -1,6 +1,8 @@
-use crate::core::{self, Config};
-use crate::tui;
+mod tui;
+
 use clap::{Args, Parser, Subcommand};
+use core::Config;
+use opencode_unlimited_core as core;
 use std::io::{self, Write};
 use std::process;
 use std::sync::Arc;
@@ -12,8 +14,8 @@ use std::time::{Duration, Instant};
 #[command(
     name = "opencode-unlimited",
     version,
-    about = "Reset OpenCode usage limits by rotating Unlimited egress IP (GUI, TUI, and CLI)",
-    long_about = "opencode-unlimited\n\nRun with no arguments to open the interactive TUI dashboard.\nUse subcommands for scriptable CLI operations."
+    about = "Reset OpenCode usage limits by rotating Unlimited egress IP (TUI + CLI)",
+    long_about = "opencode-unlimited\n\nRun with no arguments to open the interactive TUI dashboard.\nUse subcommands for scriptable CLI operations.\nDesktop GUI is shipped as a separate package (opencode-unlimited-desktop)."
 )]
 pub struct Cli {
     #[command(subcommand)]
@@ -24,8 +26,9 @@ pub struct Cli {
 pub enum CommandKind {
     /// Open interactive terminal dashboard (default)
     Dashboard,
-    /// Open the GPUI desktop widget
-    Gui,
+    /// Print where to get the desktop app (separate package)
+    #[command(alias = "gui")]
+    Desktop,
     /// Show current status (service/proxy/auto-reset/dependencies)
     Status,
     /// Reset limit now (rotate Unlimited IP once)
@@ -93,7 +96,16 @@ pub fn run() -> Result<(), String> {
     let cli = Cli::parse();
     match cli.command.unwrap_or(CommandKind::Dashboard) {
         CommandKind::Dashboard => tui::run(),
-        CommandKind::Gui => run_gui(),
+        CommandKind::Desktop => {
+            println!(
+                "Desktop app is distributed as a separate package: opencode-unlimited-desktop"
+            );
+            println!(
+                "Linux: install .deb/.AppImage package. Windows: install desktop .exe/.msi package. macOS: install .dmg/.pkg package."
+            );
+            println!("If already installed, run: opencode-unlimited-desktop");
+            Ok(())
+        }
         CommandKind::Status => cmd_status(),
         CommandKind::ResetLimit => cmd_change(),
         CommandKind::Auto(args) => cmd_auto(args),
@@ -105,21 +117,6 @@ pub fn run() -> Result<(), String> {
         CommandKind::ConnectOpencode => cmd_connect_opencode(),
         CommandKind::CheckConnection => cmd_check_connection(),
         CommandKind::DisconnectOpencode => cmd_disconnect_opencode(),
-    }
-}
-
-fn run_gui() -> Result<(), String> {
-    #[cfg(feature = "gui")]
-    {
-        crate::gui::run();
-        Ok(())
-    }
-    #[cfg(not(feature = "gui"))]
-    {
-        Err(
-            "This binary was built without GUI support. Rebuild with --features gui (default)."
-                .to_string(),
-        )
     }
 }
 
@@ -169,7 +166,6 @@ fn cmd_status() -> Result<(), String> {
     }
     Ok(())
 }
-
 
 fn cmd_change() -> Result<(), String> {
     let config = core::load_config();
@@ -454,7 +450,6 @@ fn cmd_config(args: ConfigArgs) -> Result<(), String> {
     Ok(())
 }
 
-
 fn cmd_connect_opencode() -> Result<(), String> {
     println!("opencode-unlimited - Connect Opencode");
     println!("{}", "-".repeat(60));
@@ -477,4 +472,11 @@ fn cmd_check_connection() -> Result<(), String> {
     let msg = core::check_opencode_connection()?;
     println!("{msg}");
     Ok(())
+}
+
+fn main() {
+    if let Err(e) = run() {
+        eprintln!("opencode-unlimited: {e}");
+        std::process::exit(1);
+    }
 }

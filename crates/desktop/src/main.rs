@@ -5,7 +5,7 @@ use gpui::{
 };
 use std::time::Duration;
 
-use crate::core;
+use opencode_unlimited_core as core;
 
 // Monochrome glass tokens (mapped from newglassUI.html)
 fn fill() -> gpui::Rgba {
@@ -74,7 +74,11 @@ impl WarpWidget {
         let dep_status = core::check_dependencies();
         let missing = dep_status.iter().filter(|d| !d.ok).count();
         Self {
-            status: if missing == 0 { "Ready".to_string() } else { format!("{missing} dependencies missing (open Settings)") },
+            status: if missing == 0 {
+                "Ready".to_string()
+            } else {
+                format!("{missing} dependencies missing (open Settings)")
+            },
             auto_rotate: false,
             interval_input: interval.to_string(),
             interval_secs: interval,
@@ -198,7 +202,6 @@ impl WarpWidget {
         cx.notify();
     }
 
-
     fn connect_opencode(&mut self, cx: &mut Context<Self>) {
         if self.is_changing
             || self.is_updating
@@ -256,7 +259,11 @@ impl WarpWidget {
     }
 
     fn check_for_updates(&mut self, cx: &mut Context<Self>) {
-        if self.is_updating || self.is_changing || self.is_installing_unlimited || self.is_enabling_unlimited || self.is_opencode_action
+        if self.is_updating
+            || self.is_changing
+            || self.is_installing_unlimited
+            || self.is_enabling_unlimited
+            || self.is_opencode_action
         {
             return;
         }
@@ -285,7 +292,11 @@ impl WarpWidget {
     }
 
     fn enable_unlimited_service(&mut self, cx: &mut Context<Self>) {
-        if self.is_updating || self.is_changing || self.is_installing_unlimited || self.is_enabling_unlimited || self.is_opencode_action
+        if self.is_updating
+            || self.is_changing
+            || self.is_installing_unlimited
+            || self.is_enabling_unlimited
+            || self.is_opencode_action
         {
             return;
         }
@@ -311,7 +322,11 @@ impl WarpWidget {
     }
 
     fn install_unlimited(&mut self, cx: &mut Context<Self>) {
-        if self.is_updating || self.is_changing || self.is_installing_unlimited || self.is_enabling_unlimited || self.is_opencode_action
+        if self.is_updating
+            || self.is_changing
+            || self.is_installing_unlimited
+            || self.is_enabling_unlimited
+            || self.is_opencode_action
         {
             return;
         }
@@ -394,20 +409,28 @@ impl WarpWidget {
     }
 
     fn install_dependency(&mut self, dep: String, cx: &mut Context<Self>) {
-        if self.busy() { return; }
+        if self.busy() {
+            return;
+        }
         if dep == "curl" {
             self.is_installing_dep = true;
             self.status = "Installing curl...".to_string();
             cx.notify();
             cx.spawn(async move |this, cx: &mut gpui::AsyncApp| {
-                let result = cx.background_spawn(async move { core::install_curl() }).await;
+                let result = cx
+                    .background_spawn(async move { core::install_curl() })
+                    .await;
                 let _ = this.update(cx, |this, cx| {
                     this.is_installing_dep = false;
-                    this.status = match result { Ok(m) => m, Err(e) => format!("Install failed: {e}") };
+                    this.status = match result {
+                        Ok(m) => m,
+                        Err(e) => format!("Install failed: {e}"),
+                    };
                     this.dep_status = core::check_dependencies();
                     cx.notify();
                 });
-            }).detach();
+            })
+            .detach();
             return;
         }
 
@@ -680,6 +703,8 @@ impl Render for WarpWidget {
                                                 "curl" => "curl".to_string(),
                                                 "opencode" => "opencode (optional for connect/check)".to_string(),
                                                 "ss" => "iproute2/ss (optional for check)".to_string(),
+                                                "lsof" => "lsof (optional for check)".to_string(),
+                                                "netstat" => "netstat (optional for check)".to_string(),
                                                 _ => name.clone(),
                                             }))
                                             .child(div().text_size(px(11.)).text_color(if ok { text_3() } else { rgba(0xffffffb3) }).child(detail)));
@@ -705,7 +730,7 @@ impl Render for WarpWidget {
                                     };
                                     panel = panel.child(row);
                                 }
-                                panel = panel.child(div().text_size(px(11.)).text_color(text_3()).child("Service/curl can be installed here. opencode/ss are shown for diagnostics (manual install if missing)."));
+                                panel = panel.child(div().text_size(px(11.)).text_color(text_3()).child("Service/curl can be installed here. opencode/ss/lsof/netstat are shown for diagnostics (manual install if missing)."));
                                 d.child(panel)
                             })
                             .child(
@@ -1156,4 +1181,8 @@ pub fn run() {
         .unwrap();
         cx.activate(true);
     });
+}
+
+fn main() {
+    run();
 }
