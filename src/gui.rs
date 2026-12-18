@@ -41,6 +41,7 @@ struct WarpWidget {
     is_installing_unlimited: bool,
     is_enabling_unlimited: bool,
     is_opencode_action: bool,
+    is_installing_dep: bool,
     show_settings: bool,
     dep_status: Vec<core::DependencyStatus>,
     input_focused: bool,
@@ -83,6 +84,7 @@ impl WarpWidget {
             is_installing_unlimited: false,
             is_enabling_unlimited: false,
             is_opencode_action: false,
+            is_installing_dep: false,
             show_settings: false,
             dep_status,
             input_focused: false,
@@ -394,13 +396,13 @@ impl WarpWidget {
     fn install_dependency(&mut self, dep: String, cx: &mut Context<Self>) {
         if self.busy() { return; }
         if dep == "curl" {
-            self.is_installing_unlimited = true; // reuse busy flag
+            self.is_installing_dep = true;
             self.status = "Installing curl...".to_string();
             cx.notify();
             cx.spawn(async move |this, cx: &mut gpui::AsyncApp| {
                 let result = cx.background_spawn(async move { core::install_curl() }).await;
                 let _ = this.update(cx, |this, cx| {
-                    this.is_installing_unlimited = false;
+                    this.is_installing_dep = false;
                     this.status = match result { Ok(m) => m, Err(e) => format!("Install failed: {e}") };
                     this.dep_status = core::check_dependencies();
                     cx.notify();
@@ -485,11 +487,13 @@ impl Render for WarpWidget {
         let is_installing_unlimited = self.is_installing_unlimited;
         let is_enabling_unlimited = self.is_enabling_unlimited;
         let is_opencode_action = self.is_opencode_action;
+        let is_installing_dep = self.is_installing_dep;
         let busy = is_changing
             || is_updating
             || is_installing_unlimited
             || is_enabling_unlimited
-            || is_opencode_action;
+            || is_opencode_action
+            || is_installing_dep;
         let show_settings = self.show_settings;
         let dep_status = self.dep_status.clone();
         let seconds_left = self.seconds_left;
