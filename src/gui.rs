@@ -674,12 +674,14 @@ impl Render for WarpWidget {
                                                 "warp-cli" => "Unlimited service CLI".to_string(),
                                                 "warp-svc" => "Unlimited service daemon".to_string(),
                                                 "curl" => "curl".to_string(),
+                                                "opencode" => "opencode (optional for connect/check)".to_string(),
+                                                "ss" => "iproute2/ss (optional for check)".to_string(),
                                                 _ => name.clone(),
                                             }))
                                             .child(div().text_size(px(11.)).text_color(if ok { text_3() } else { rgba(0xffffffb3) }).child(detail)));
                                     let row = if ok {
                                         row.child(div().text_size(px(11.)).text_color(text_2()).child("Installed"))
-                                    } else {
+                                    } else if matches!(name.as_str(), "warp-cli" | "warp-svc" | "curl") {
                                         let mut btn = div().id(gpui::SharedString::from(format!("dep-install-{}", name)))
                                             .h(px(28.)).px(px(10.)).rounded_full().border_1().border_color(stroke()).bg(fill())
                                             .flex().items_center().justify_center().text_size(px(11.)).font_weight(FontWeight::MEDIUM).text_color(text_1())
@@ -694,10 +696,12 @@ impl Render for WarpWidget {
                                             }));
                                         }
                                         row.child(btn)
+                                    } else {
+                                        row.child(div().text_size(px(11.)).text_color(text_3()).child("Manual install"))
                                     };
                                     panel = panel.child(row);
                                 }
-                                panel = panel.child(div().text_size(px(11.)).text_color(text_3()).child("Missing service components install via Install Unlimited. Missing curl installs separately."));
+                                panel = panel.child(div().text_size(px(11.)).text_color(text_3()).child("Service/curl can be installed here. opencode/ss are shown for diagnostics (manual install if missing)."));
                                 d.child(panel)
                             })
                             .child(

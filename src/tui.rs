@@ -126,6 +126,7 @@ fn run_loop(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> Result<(),
                     }
                     app.ip = ip.clone();
                     app.warp = warp;
+                    app.deps = format_deps();
                     // also persist lightweight state
                     let mut st = core::load_state();
                     st.current_ip = Some(ip);
@@ -592,14 +593,16 @@ fn hover_message(_app: &AppState, col: u16, row: u16) -> Option<&'static str> {
     }
     let rel = row.saturating_sub(h.y + 1); // inside border
     match rel {
-        0 => Some("Reset limit now"),
-        1 => Some("Toggle auto-rotate (rotates immediately when enabled)"),
-        2 => Some("Connect Opencode service to local proxy"),
-        3 => Some("Check and install latest app update"),
-        4 => Some("Enable and start warp-svc (systemctl enable --now warp-svc)"),
-        5 => Some("Install Unlimited"),
-        6 => Some("Type interval seconds, Enter to apply, s to save config"),
-        7 => Some("Quit the TUI dashboard"),
+        0 => Some("Reset limit now (rotate IP once)"),
+        1 => Some("Toggle auto reset limit"),
+        2 => Some("Connect Opencode service to local proxy 127.0.0.1:40000"),
+        3 => Some("Check Opencode connection"),
+        4 => Some("Disconnect Opencode service from proxy"),
+        5 => Some("Check and install latest app update"),
+        6 => Some("Enable Unlimited service"),
+        7 => Some("Install Unlimited"),
+        8 => Some("Type interval seconds, Enter apply, s save"),
+        9 => Some("Quit the TUI dashboard"),
         _ => None,
     }
 }
