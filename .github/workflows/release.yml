@@ -1,0 +1,389 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-cli-linux:
+    name: CLI Linux ${{ matrix.arch }}${{ matrix.baseline && '-baseline' || '' }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            arch: x64
+            baseline: false
+            asset: opencode-unlimited-linux-x64.tar.gz
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            arch: x64
+            baseline: true
+            rustflags: "-C target-cpu=x86-64"
+            asset: opencode-unlimited-linux-x64-baseline.tar.gz
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            arch: arm64
+            baseline: false
+            asset: opencode-unlimited-linux-arm64.tar.gz
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Build CLI+TUI
+        env:
+          RUSTFLAGS: ${{ matrix.rustflags || '' }}
+        run: cargo build --release -p opencode-unlimited --target ${{ matrix.target }}
+      - name: Package
+        run: |
+          mkdir -p dist
+          BIN=target/${{ matrix.target }}/release/opencode-unlimited
+          chmod +x "$BIN"
+          tar -czf dist/${{ matrix.asset }} -C "$(dirname "$BIN")" "$(basename "$BIN")"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: dist/${{ matrix.asset }}
+
+  build-cli-windows:
+    name: CLI Windows ${{ matrix.arch }}${{ matrix.baseline && '-baseline' || '' }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-pc-windows-msvc
+            arch: x64
+            baseline: false
+            asset: opencode-unlimited-windows-x64.zip
+          - target: x86_64-pc-windows-msvc
+            arch: x64
+            baseline: true
+            rustflags: "-C target-cpu=x86-64"
+            asset: opencode-unlimited-windows-x64-baseline.zip
+          - target: aarch64-pc-windows-msvc
+            arch: arm64
+            baseline: false
+            asset: opencode-unlimited-windows-arm64.zip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Build CLI+TUI
+        shell: bash
+        env:
+          RUSTFLAGS: ${{ matrix.rustflags || '' }}
+        run: cargo build --release -p opencode-unlimited --target ${{ matrix.target }}
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item target/${{ matrix.target }}/release/opencode-unlimited.exe dist/opencode-unlimited.exe
+          Compress-Archive -Path dist/opencode-unlimited.exe -DestinationPath dist/${{ matrix.asset }} -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: dist/${{ matrix.asset }}
+
+  build-cli-macos:
+    name: CLI macOS ${{ matrix.arch }}${{ matrix.baseline && '-baseline' || '' }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-14
+            target: aarch64-apple-darwin
+            arch: arm64
+            baseline: false
+            asset: opencode-unlimited-darwin-arm64.zip
+          - runner: macos-13
+            target: x86_64-apple-darwin
+            arch: x64
+            baseline: false
+            asset: opencode-unlimited-darwin-x64.zip
+          - runner: macos-13
+            target: x86_64-apple-darwin
+            arch: x64
+            baseline: true
+            rustflags: "-C target-cpu=x86-64"
+            asset: opencode-unlimited-darwin-x64-baseline.zip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Build CLI+TUI
+        env:
+          RUSTFLAGS: ${{ matrix.rustflags || '' }}
+        run: cargo build --release -p opencode-unlimited --target ${{ matrix.target }}
+      - name: Package
+        run: |
+          mkdir -p dist stage
+          BIN=target/${{ matrix.target }}/release/opencode-unlimited
+          cp "$BIN" stage/opencode-unlimited
+          chmod +x stage/opencode-unlimited
+          (cd stage && ditto -c -k --sequesterRsrc --keepParent opencode-unlimited ../dist/${{ matrix.asset }})
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: dist/${{ matrix.asset }}
+
+  build-desktop-linux:
+    name: Desktop Linux ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            arch: x86_64
+            deb_arch: amd64
+            rpm_arch: x86_64
+            appimage_asset: opencode-unlimited-desktop-linux-x86_64.AppImage
+            deb_asset: opencode-unlimited-desktop-linux-amd64.deb
+            rpm_asset: opencode-unlimited-desktop-linux-x86_64.rpm
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            arch: arm64
+            deb_arch: arm64
+            rpm_arch: aarch64
+            appimage_asset: opencode-unlimited-desktop-linux-arm64.AppImage
+            deb_asset: opencode-unlimited-desktop-linux-arm64.deb
+            rpm_asset: opencode-unlimited-desktop-linux-aarch64.rpm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Install Linux GUI deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libwayland-dev libx11-dev libfontconfig1-dev libfreetype6-dev libssl-dev desktop-file-utils rpm rpm-build
+      - name: Build desktop
+        run: cargo build --release -p opencode-unlimited-desktop --target ${{ matrix.target }}
+      - name: Package deb/rpm/appimage inputs
+        run: |
+          set -euxo pipefail
+          mkdir -p dist pkg/deb/DEBIAN pkg/deb/usr/bin pkg/deb/usr/share/applications pkg/deb/usr/share/icons/hicolor/256x256/apps
+          BIN=target/${{ matrix.target }}/release/opencode-unlimited-desktop
+          install -m 755 "$BIN" pkg/deb/usr/bin/opencode-unlimited-desktop
+          install -m 644 assets/logo.png pkg/deb/usr/share/icons/hicolor/256x256/apps/opencode-unlimited.png
+          cat > pkg/deb/usr/share/applications/opencode-unlimited.desktop <<'DESK'
+          [Desktop Entry]
+          Type=Application
+          Name=opencode-unlimited
+          Comment=Reset OpenCode limits via Unlimited proxy
+          Exec=/usr/bin/opencode-unlimited-desktop
+          Icon=opencode-unlimited
+          Terminal=false
+          Categories=Utility;Network;
+          DESK
+          VERSION="${GITHUB_REF_NAME#v}"
+          cat > pkg/deb/DEBIAN/control <<EOF
+          Package: opencode-unlimited-desktop
+          Version: ${VERSION}
+          Section: utils
+          Priority: optional
+          Architecture: ${{ matrix.deb_arch }}
+          Maintainer: Jashan Singla <janusingla3007@gmail.com>
+          Description: OpenCode Unlimited desktop app
+           Desktop GUI for resetting OpenCode limits via local Unlimited proxy.
+          EOF
+          dpkg-deb --build --root-owner-group pkg/deb dist/${{ matrix.deb_asset }}
+
+          # RPM
+          RPMROOT="$PWD/pkg/rpmbuild"
+          mkdir -p "$RPMROOT/BUILD" "$RPMROOT/RPMS" "$RPMROOT/SOURCES" "$RPMROOT/SPECS" "$RPMROOT/SRPMS"
+          mkdir -p "$RPMROOT/BUILDROOT/opencode-unlimited-desktop-${VERSION}-1.${{ matrix.rpm_arch }}/usr/bin" \
+                   "$RPMROOT/BUILDROOT/opencode-unlimited-desktop-${VERSION}-1.${{ matrix.rpm_arch }}/usr/share/applications" \
+                   "$RPMROOT/BUILDROOT/opencode-unlimited-desktop-${VERSION}-1.${{ matrix.rpm_arch }}/usr/share/icons/hicolor/256x256/apps"
+          install -m 755 "$BIN" "$RPMROOT/BUILDROOT/opencode-unlimited-desktop-${VERSION}-1.${{ matrix.rpm_arch }}/usr/bin/opencode-unlimited-desktop"
+          install -m 644 assets/logo.png "$RPMROOT/BUILDROOT/opencode-unlimited-desktop-${VERSION}-1.${{ matrix.rpm_arch }}/usr/share/icons/hicolor/256x256/apps/opencode-unlimited.png"
+          install -m 644 pkg/deb/usr/share/applications/opencode-unlimited.desktop "$RPMROOT/BUILDROOT/opencode-unlimited-desktop-${VERSION}-1.${{ matrix.rpm_arch }}/usr/share/applications/opencode-unlimited.desktop"
+          cat > "$RPMROOT/SPECS/opencode-unlimited-desktop.spec" <<EOF
+          Name: opencode-unlimited-desktop
+          Version: ${VERSION}
+          Release: 1
+          Summary: OpenCode Unlimited desktop app
+          License: MIT
+          BuildArch: ${{ matrix.rpm_arch }}
+          %description
+          Desktop GUI for resetting OpenCode limits via local Unlimited proxy.
+
+          %files
+          /usr/bin/opencode-unlimited-desktop
+          /usr/share/applications/opencode-unlimited.desktop
+          /usr/share/icons/hicolor/256x256/apps/opencode-unlimited.png
+          EOF
+          rpmbuild --define "_topdir $RPMROOT" --buildroot "$RPMROOT/BUILDROOT/opencode-unlimited-desktop-${VERSION}-1.${{ matrix.rpm_arch }}" -bb "$RPMROOT/SPECS/opencode-unlimited-desktop.spec"
+          find "$RPMROOT/RPMS" -name '*.rpm' -exec cp {} dist/${{ matrix.rpm_asset }} \;
+
+          # AppImage (best-effort using linuxdeploy/appimagetool)
+          sudo apt-get install -y libfuse2
+          mkdir -p AppDir/usr/bin AppDir/usr/share/applications AppDir/usr/share/icons/hicolor/256x256/apps
+          install -m 755 "$BIN" AppDir/usr/bin/opencode-unlimited-desktop
+          install -m 644 assets/logo.png AppDir/opencode-unlimited.png
+          install -m 644 assets/logo.png AppDir/usr/share/icons/hicolor/256x256/apps/opencode-unlimited.png
+          cat > AppDir/AppRun <<'AR'
+          #!/bin/sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          exec "$HERE/usr/bin/opencode-unlimited-desktop" "$@"
+          AR
+          chmod +x AppDir/AppRun
+          cat > AppDir/opencode-unlimited.desktop <<'DESK'
+          [Desktop Entry]
+          Type=Application
+          Name=opencode-unlimited
+          Comment=Reset OpenCode limits via Unlimited proxy
+          Exec=opencode-unlimited-desktop
+          Icon=opencode-unlimited
+          Terminal=false
+          Categories=Utility;Network;
+          DESK
+          cp AppDir/opencode-unlimited.desktop AppDir/usr/share/applications/opencode-unlimited.desktop
+          APPIMAGE_ARCH="${{ matrix.arch }}"
+          curl -fsSL -o appimagetool "https://github.com/AppImage/appimagetool/releases/latest/download/appimagetool-${APPIMAGE_ARCH}.AppImage"
+          chmod +x appimagetool
+          ARCH=${{ matrix.arch }} ./appimagetool --appimage-extract-and-run AppDir dist/${{ matrix.appimage_asset }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-linux-${{ matrix.arch }}
+          path: dist/*
+
+  build-desktop-windows:
+    name: Desktop Windows ${{ matrix.arch }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-pc-windows-msvc
+            arch: x64
+            asset: opencode-unlimited-desktop-win-x64.exe
+          - target: aarch64-pc-windows-msvc
+            arch: arm64
+            asset: opencode-unlimited-desktop-win-arm64.exe
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Build desktop
+        shell: bash
+        run: cargo build --release -p opencode-unlimited-desktop --target ${{ matrix.target }}
+      - name: Package installer (NSIS)
+        shell: pwsh
+        run: |
+          choco install nsis -y
+          New-Item -ItemType Directory -Force -Path dist,build | Out-Null
+          Copy-Item target/${{ matrix.target }}/release/opencode-unlimited-desktop.exe build/opencode-unlimited-desktop.exe
+          @"
+          OutFile "dist\${{ matrix.asset }}"
+          InstallDir "$LOCALAPPDATA\opencode-unlimited"
+          RequestExecutionLevel user
+          Page directory
+          Page instfiles
+          Section
+            SetOutPath "$INSTDIR"
+            File "build\opencode-unlimited-desktop.exe"
+            CreateShortcut "$DESKTOP\opencode-unlimited.lnk" "$INSTDIR\opencode-unlimited-desktop.exe"
+          SectionEnd
+          "@ | Set-Content build/installer.nsi
+          & "C:\Program Files (x86)\NSIS\makensis.exe" build/installer.nsi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: dist/${{ matrix.asset }}
+
+  build-desktop-macos:
+    name: Desktop macOS ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-14
+            target: aarch64-apple-darwin
+            arch: arm64
+            dmg_asset: opencode-unlimited-desktop-mac-arm64.dmg
+            zip_asset: opencode-unlimited-desktop-mac-arm64.zip
+          - runner: macos-13
+            target: x86_64-apple-darwin
+            arch: x64
+            dmg_asset: opencode-unlimited-desktop-mac-x64.dmg
+            zip_asset: opencode-unlimited-desktop-mac-x64.zip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Build desktop
+        run: cargo build --release -p opencode-unlimited-desktop --target ${{ matrix.target }}
+      - name: Package .app, .zip, .dmg
+        run: |
+          set -euxo pipefail
+          mkdir -p dist "build/opencode-unlimited.app/Contents/MacOS" "build/opencode-unlimited.app/Contents/Resources"
+          cp target/${{ matrix.target }}/release/opencode-unlimited-desktop build/opencode-unlimited.app/Contents/MacOS/opencode-unlimited-desktop
+          chmod +x build/opencode-unlimited.app/Contents/MacOS/opencode-unlimited-desktop
+          cp assets/logo.png build/opencode-unlimited.app/Contents/Resources/icon.png || true
+          VERSION="${GITHUB_REF_NAME#v}"
+          cat > build/opencode-unlimited.app/Contents/Info.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>CFBundleName</key><string>opencode-unlimited</string>
+            <key>CFBundleDisplayName</key><string>opencode-unlimited</string>
+            <key>CFBundleIdentifier</key><string>com.jashansingla.opencode-unlimited</string>
+            <key>CFBundleExecutable</key><string>opencode-unlimited-desktop</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleVersion</key><string>${VERSION}</string>
+            <key>CFBundleShortVersionString</key><string>${VERSION}</string>
+          </dict></plist>
+          PLIST
+          ditto -c -k --sequesterRsrc --keepParent build/opencode-unlimited.app dist/${{ matrix.zip_asset }}
+          hdiutil create -volname opencode-unlimited -srcfolder build/opencode-unlimited.app -ov -format UDZO dist/${{ matrix.dmg_asset }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-macos-${{ matrix.arch }}
+          path: dist/*
+
+  publish:
+    name: Publish release assets
+    needs:
+      - build-cli-linux
+      - build-cli-windows
+      - build-cli-macos
+      - build-desktop-linux
+      - build-desktop-windows
+      - build-desktop-macos
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: |
+          cd dist
+          sha256sum * > SHA256SUMS
+          cat SHA256SUMS
+      - name: Upload to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          fail_on_unmatched_files: false
+          generate_release_notes: true
