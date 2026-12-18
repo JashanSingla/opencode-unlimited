@@ -283,14 +283,79 @@ pub fn disconnect_opencode_proxy() -> Result<String, String> {
     Ok("Opencode proxy env removed and service started (normal network)".to_string())
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpencodeConnectionReport {
+    pub pid: u64,
+    pub env_ok: bool,
+    pub proxied: usize,
+    pub direct: usize,
+    pub socket_check_available: bool,
+    pub socket_check_tool: String,
+}
+
+pub fn parse_opencode_pid(info_json: &str) -> Result<u64, String> {
+    let v: serde_json::Value = serde_json::from_str(info_json)
+        .map_err(|e| format!("failed to parse opencode api info: {e}"))?;
+    v.get("pid")
+        .and_then(|p| p.as_u64().or_else(|| p.as_i64().and_then(|x| u64::try_from(x).ok())))
+        .ok_or_else(|| "opencode api info missing pid".to_string())
+}
+
+pub fn has_proxy_env(vars: &[String], proxy: &str) -> bool {
+    let http = format!("HTTP_PROXY={proxy}");
+    let https = format!("HTTPS_PROXY={proxy}");
+    vars.iter().any(|v| v == &http) && vars.iter().any(|v| v == &https)
+}
+
+pub fn count_proxy_sockets_from_ss(ss_output: &str, pid: u64) -> (usize, usize) {
+    let pid_marker = format!("pid={pid},");
+    let mut proxied = 0usize;
+    let mut direct = 0usize;
+    for line in ss_output.lines() {
+        if !line.contains(&pid_marker) {
+            continue;
+        }
+        // Heuristic: local proxy endpoint.
+        if line.contains("127.0.0.1:40000") || line.contains("[::1]:40000") {
+            proxied += 1;
+        }
+        let is_loopback = line.contains("127.0.0.1") || line.contains("[::1]");
+        let is_web_port = line.contains(":443") || line.contains(":80");
+        if !is_loopback && is_web_port {
+            direct += 1;
+        }
+    }
+    (proxied, direct)
+}
+
+pub fn format_opencode_connection_report(r: &OpencodeConnectionReport) -> String {
+    let mut msg = format!("service pid={} | ", r.pid);
+    if !r.socket_check_available {
+        if r.env_ok {
+            msg.push_str("CONFIGURED - proxy env is set, but socket check unavailable (missing ss/lsof); send a prompt then recheck");
+        } else {
+            msg.push_str("NO - proxy env not set; socket check unavailable (missing ss/lsof)");
+        }
+        return msg;
+    }
+
+    if r.env_ok && r.proxied > 0 && r.direct == 0 {
+        msg.push_str("YES - model egress is going through Unlimited proxy 127.0.0.1:40000");
+    } else if r.env_ok && r.direct == 0 {
+        msg.push_str("CONFIGURED - service proxy env set, no active proxy connection (send a prompt then check again)");
+    } else {
+        msg.push_str(&format!(
+            "NO - model egress NOT via Unlimited proxy (env_ok={} proxied={} direct={} tool={})",
+            r.env_ok, r.proxied, r.direct, r.socket_check_tool
+        ));
+    }
+    msg
+}
+
 pub fn check_opencode_connection() -> Result<String, String> {
     let info = run_cmd("opencode", &["api", "get", "/api/info"])
         .map_err(|e| format!("opencode service not reachable: {e}"))?;
-    let v: serde_json::Value = serde_json::from_str(&info)
-        .map_err(|e| format!("failed to parse opencode api info: {e}"))?;
-    let pid = v.get("pid")
-        .and_then(|p| p.as_u64().or_else(|| p.as_i64().map(|x| x as u64)))
-        .ok_or_else(|| "opencode api info missing pid".to_string())?;
+    let pid = parse_opencode_pid(&info)?;
 
     let environ_path = format!("/proc/{pid}/environ");
     let environ = std::fs::read(&environ_path)
@@ -300,38 +365,48 @@ pub fn check_opencode_connection() -> Result<String, String> {
         .filter(|s| !s.is_empty())
         .map(|s| String::from_utf8_lossy(s).to_string())
         .collect();
-    let env_ok = vars.iter().any(|v| v == "HTTP_PROXY=http://127.0.0.1:40000")
-        && vars.iter().any(|v| v == "HTTPS_PROXY=http://127.0.0.1:40000");
+    let env_ok = has_proxy_env(&vars, OPENCODE_PROXY);
 
-    let ss_out = Command::new("ss")
-        .args(["-tnp"])
-        .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
-        .unwrap_or_default();
-    let pid_marker = format!("pid={pid},");
-    let mut proxied = 0usize;
-    let mut direct = 0usize;
-    for line in ss_out.lines() {
-        if !line.contains(&pid_marker) { continue; }
-        if line.contains("127.0.0.1:40000") {
-            proxied += 1;
+    let (socket_check_available, socket_check_tool, proxied, direct) = if command_exists("ss") {
+        let ss_out = Command::new("ss")
+            .args(["-tnp"])
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
+            .unwrap_or_default();
+        let (p, d) = count_proxy_sockets_from_ss(&ss_out, pid);
+        (true, "ss".to_string(), p, d)
+    } else if command_exists("lsof") {
+        // Fallback: lsof output differs from ss; use a simple marker match.
+        let out = Command::new("lsof")
+            .args(["-nP", "-p", &pid.to_string(), "-iTCP", "-sTCP:ESTABLISHED"])
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
+            .unwrap_or_default();
+        let mut proxied = 0usize;
+        let mut direct = 0usize;
+        for line in out.lines() {
+            if line.contains("127.0.0.1:40000") || line.contains("[::1]:40000") {
+                proxied += 1;
+            }
+            let is_loopback = line.contains("127.0.0.1") || line.contains("[::1]");
+            let is_web_port = line.contains(":443") || line.contains(":80");
+            if !is_loopback && is_web_port {
+                direct += 1;
+            }
         }
-        let is_local = line.contains("127.0.0.1") || line.contains("[::1]");
-        let is_web_port = line.contains(":443") || line.contains(":80");
-        if !is_local && is_web_port {
-            direct += 1;
-        }
-    }
-
-    let mut msg = format!("service pid={pid} | ");
-    if env_ok && proxied > 0 && direct == 0 {
-        msg.push_str("YES - model egress is going through Unlimited proxy 127.0.0.1:40000");
-    } else if env_ok && direct == 0 {
-        msg.push_str("CONFIGURED - service proxy env set, no active proxy connection (send a prompt then check again)");
+        (true, "lsof".to_string(), proxied, direct)
     } else {
-        msg.push_str(&format!("NO - model egress NOT via Unlimited proxy (env_ok={} proxied={} direct={})", env_ok, proxied, direct));
-    }
-    Ok(msg)
+        (false, "none".to_string(), 0, 0)
+    };
+
+    Ok(format_opencode_connection_report(&OpencodeConnectionReport {
+        pid,
+        env_ok,
+        proxied,
+        direct,
+        socket_check_available,
+        socket_check_tool,
+    }))
 }
 
 
@@ -721,41 +796,38 @@ pub fn perform_update() -> Result<String, String> {
 
 fn run_privileged_shell(script: &str) -> Result<String, String> {
     // Prefer pkexec for GUI-friendly auth prompt.
-    let pkexec = Command::new("pkexec")
-        .args(["bash", "-lc", script])
-        .output();
-    match pkexec {
-        Ok(out) if out.status.success() => {
+    if command_exists("pkexec") {
+        let out = Command::new("pkexec")
+            .args(["bash", "-lc", script])
+            .output()
+            .map_err(|e| format!("failed to run pkexec: {e}"))?;
+        if out.status.success() {
             return Ok(String::from_utf8_lossy(&out.stdout).trim().to_string());
         }
-        Ok(out) => {
-            let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
-            let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
-            let msg = if !stderr.is_empty() { stderr } else { stdout };
-            // Fall through to sudo -n only if pkexec not available; but if it failed due to auth, report.
-            if msg.to_lowercase().contains("not found") {
-                // try sudo
-            } else {
-                return Err(format!("privileged command failed: {msg}"));
-            }
-        }
-        Err(_) => {
-            // try sudo
-        }
+        let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        let msg = if !stderr.is_empty() { stderr } else { stdout };
+        return Err(format!("privileged command failed (pkexec): {msg}"));
     }
 
-    let sudo = Command::new("sudo")
-        .args(["-n", "bash", "-lc", script])
-        .output()
-        .map_err(|e| format!("failed to run sudo/pkexec: {e}"))?;
-    if sudo.status.success() {
-        Ok(String::from_utf8_lossy(&sudo.stdout).trim().to_string())
-    } else {
-        let stderr = String::from_utf8_lossy(&sudo.stderr).trim().to_string();
-        let stdout = String::from_utf8_lossy(&sudo.stdout).trim().to_string();
+    if command_exists("sudo") {
+        let out = Command::new("sudo")
+            .args(["-n", "bash", "-lc", script])
+            .output()
+            .map_err(|e| format!("failed to run sudo: {e}"))?;
+        if out.status.success() {
+            return Ok(String::from_utf8_lossy(&out.stdout).trim().to_string());
+        }
+        let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
         let msg = if !stderr.is_empty() { stderr } else { stdout };
-        Err(format!("privileged command failed: {msg}"))
+        if msg.to_lowercase().contains("password is required") || msg.to_lowercase().contains("a password is required") {
+            return Err("privileged command requires sudo password. Re-run the action from a terminal with sudo, or install/configure pkexec.".to_string());
+        }
+        return Err(format!("privileged command failed (sudo): {msg}"));
     }
+
+    Err("No privilege escalation tool found (need pkexec or sudo). Run the command manually as root.".to_string())
 }
 
 pub fn enable_unlimited_service() -> Result<String, String> {
@@ -817,6 +889,7 @@ fn svc_cli_try(args_list: &[&[&str]]) -> (bool, String) {
 }
 
 pub fn install_unlimited() -> Result<String, String> {
+    ensure_supported_linux_install_env()?;
     // Privileged install script (runs as root via pkexec/sudo).
     let script = r#"
 set -Eeuo pipefail
@@ -977,7 +1050,21 @@ pub fn missing_dependencies() -> Vec<String> {
 }
 
 #[allow(dead_code)]
+fn ensure_supported_linux_install_env() -> Result<(), String> {
+    if !cfg!(target_os = "linux") {
+        return Err("Automatic install is supported on Linux only.".to_string());
+    }
+    if !command_exists("apt-get") || !command_exists("dpkg") {
+        return Err("Automatic install currently supports Debian/Ubuntu systems (apt-get + dpkg required).".to_string());
+    }
+    if !command_exists("systemctl") {
+        return Err("systemctl is required to manage the Unlimited service.".to_string());
+    }
+    Ok(())
+}
+
 pub fn install_curl() -> Result<String, String> {
+    ensure_supported_linux_install_env()?;
     run_privileged_shell("DEBIAN_FRONTEND=noninteractive apt-get update && apt-get install -y curl")?;
     if command_exists("curl") {
         Ok("curl installed.".to_string())
