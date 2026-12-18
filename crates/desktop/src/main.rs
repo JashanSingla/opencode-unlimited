@@ -60,10 +60,13 @@ impl WarpWidget {
         cx.spawn(async move |this, cx: &mut gpui::AsyncApp| {
             loop {
                 Timer::after(Duration::from_secs(1)).await;
+                // Probe egress off the UI thread (rate-limited internally) so external
+                // IP changes reset the Current Limit bucket.
+                let token_stats = core::refresh_current_limit_from_egress(false);
                 let ok = this
                     .update(cx, |this, cx| {
                         this.tick(cx);
-                        this.token_stats = core::token_stats_snapshot();
+                        this.token_stats = token_stats;
                         cx.notify();
                     })
                     .is_ok();
@@ -835,41 +838,42 @@ impl Render for WarpWidget {
                                     .child(
                                         div()
                                             .text_size(px(13.))
-                                            .text_color(text_1())
+                                            .text_color(rgba(0xffffffff))
                                             .child("Token Ledger"),
                                     )
                                     .child(
                                         div()
                                             .flex()
                                             .gap(px(18.))
-                                            .flex_wrap()
                                             .child(
                                                 div()
                                                     .flex()
+                                                    .flex_1()
                                                     .flex_col()
                                                     .gap(px(4.))
-                                                    .min_w(px(180.))
-                                                    .child(div().text_size(px(11.)).text_color(text_2()).child("Total ( All time )"))
-                                                    .child(div().text_size(px(18.)).font_weight(FontWeight::MEDIUM).text_color(text_1()).child(fmt(token_stats.all_time.total)))
-                                                    .child(div().text_size(px(11.)).text_color(text_3()).child(format!("Input {}", fmt(token_stats.all_time.input))))
-                                                    .child(div().text_size(px(11.)).text_color(text_3()).child(format!("Output {}", fmt(token_stats.all_time.output))))
-                                                    .child(div().text_size(px(11.)).text_color(text_3()).child(format!("Reasoning {}", fmt(token_stats.all_time.reasoning))))
-                                                    .child(div().text_size(px(11.)).text_color(text_3()).child(format!("Cache read {}", fmt(token_stats.all_time.cache_read))))
-                                                    .child(div().text_size(px(11.)).text_color(text_3()).child(format!("Cache write {}", fmt(token_stats.all_time.cache_write)))),
+                                                    .min_w(px(0.))
+                                                    .child(div().text_size(px(11.)).text_color(rgba(0xffffffff)).child("Total ( All time )"))
+                                                    .child(div().text_size(px(18.)).font_weight(FontWeight::MEDIUM).text_color(rgba(0xffffffff)).child(fmt(token_stats.all_time.total)))
+                                                    .child(div().text_size(px(11.)).text_color(rgba(0xffffffff)).child(format!("Input {}", fmt(token_stats.all_time.input))))
+                                                    .child(div().text_size(px(11.)).text_color(rgba(0xffffffff)).child(format!("Output {}", fmt(token_stats.all_time.output))))
+                                                    .child(div().text_size(px(11.)).text_color(rgba(0xffffffff)).child(format!("Reasoning {}", fmt(token_stats.all_time.reasoning))))
+                                                    .child(div().text_size(px(11.)).text_color(rgba(0xffffffff)).child(format!("Cache read {}", fmt(token_stats.all_time.cache_read))))
+                                                    .child(div().text_size(px(11.)).text_color(rgba(0xffffffff)).child(format!("Cache write {}", fmt(token_stats.all_time.cache_write)))),
                                             )
                                             .child(
                                                 div()
                                                     .flex()
+                                                    .flex_1()
                                                     .flex_col()
                                                     .gap(px(4.))
-                                                    .min_w(px(180.))
-                                                    .child(div().text_size(px(11.)).text_color(text_2()).child("Current Limit"))
-                                                    .child(div().text_size(px(18.)).font_weight(FontWeight::MEDIUM).text_color(text_1()).child(fmt(token_stats.current_limit.total)))
-                                                    .child(div().text_size(px(11.)).text_color(text_3()).child(format!("Input {}", fmt(token_stats.current_limit.input))))
-                                                    .child(div().text_size(px(11.)).text_color(text_3()).child(format!("Output {}", fmt(token_stats.current_limit.output))))
-                                                    .child(div().text_size(px(11.)).text_color(text_3()).child(format!("Reasoning {}", fmt(token_stats.current_limit.reasoning))))
-                                                    .child(div().text_size(px(11.)).text_color(text_3()).child(format!("Cache read {}", fmt(token_stats.current_limit.cache_read))))
-                                                    .child(div().text_size(px(11.)).text_color(text_3()).child(format!("Cache write {}", fmt(token_stats.current_limit.cache_write)))),
+                                                    .min_w(px(0.))
+                                                    .child(div().text_size(px(11.)).text_color(rgba(0xffffffff)).child("Current Limit"))
+                                                    .child(div().text_size(px(18.)).font_weight(FontWeight::MEDIUM).text_color(rgba(0xffffffff)).child(fmt(token_stats.current_limit.total)))
+                                                    .child(div().text_size(px(11.)).text_color(rgba(0xffffffff)).child(format!("Input {}", fmt(token_stats.current_limit.input))))
+                                                    .child(div().text_size(px(11.)).text_color(rgba(0xffffffff)).child(format!("Output {}", fmt(token_stats.current_limit.output))))
+                                                    .child(div().text_size(px(11.)).text_color(rgba(0xffffffff)).child(format!("Reasoning {}", fmt(token_stats.current_limit.reasoning))))
+                                                    .child(div().text_size(px(11.)).text_color(rgba(0xffffffff)).child(format!("Cache read {}", fmt(token_stats.current_limit.cache_read))))
+                                                    .child(div().text_size(px(11.)).text_color(rgba(0xffffffff)).child(format!("Cache write {}", fmt(token_stats.current_limit.cache_write)))),
                                             ),
                                     ),
                             )

@@ -479,7 +479,7 @@ fn cmd_check_connection() -> Result<(), String> {
 }
 
 fn cmd_token_usage() -> Result<(), String> {
-    let s = core::token_stats_snapshot();
+    let s = core::refresh_current_limit_from_egress(true);
     println!("opencode-unlimited - Token Usage");
     println!("{}", "-".repeat(60));
     println!();

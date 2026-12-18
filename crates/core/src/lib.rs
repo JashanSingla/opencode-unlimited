@@ -19,8 +19,8 @@ pub use update::{
 };
 
 pub use tokens::{
-    TokenCounts, TokenStats, format_token_count, parse_sse_usage, start_token_tracker,
-    token_stats_snapshot, token_usage_path,
+    TokenCounts, TokenStats, format_token_count, parse_sse_usage,
+    refresh_current_limit_from_egress, start_token_tracker, token_stats_snapshot, token_usage_path,
 };
 #[allow(unused_imports)]
 pub use update::{InstallKind, ReleaseAsset, ReleaseInfo, select_release_asset};

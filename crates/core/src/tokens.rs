@@ -197,14 +197,148 @@ pub fn token_stats_snapshot() -> TokenStats {
     }
 }
 
+/// Reset the "Current Limit" bucket when the real egress IP is different from the
+/// last attributed IP (or when force is true). This detects external IP changes
+/// (including IPv6 changes from other apps) by probing through the local proxy.
+pub fn refresh_current_limit_from_egress(force: bool) -> TokenStats {
+    let now = now_unix();
+    let should_probe = {
+        let st = tracker().lock().unwrap_or_else(|e| e.into_inner());
+        force || st.store.updated_at_unix == 0 || now.saturating_sub(st.store.updated_at_unix) >= 5
+    };
+    if should_probe {
+        let ip = resolve_current_ip();
+        let mut st = tracker().lock().unwrap_or_else(|e| e.into_inner());
+        let prev = st
+            .store
+            .current_ip
+            .clone()
+            .or_else(|| {
+                let cur = st.current_ip.clone();
+                if cur.trim().is_empty() {
+                    None
+                } else {
+                    Some(cur)
+                }
+            })
+            .unwrap_or_else(|| "unknown".to_string());
+        let changed = prev == "unknown" || !same_ip(&prev, &ip);
+        if changed {
+            st.current_ip = ip.clone();
+            st.store.current_ip = Some(ip);
+            st.store.current_limit = TokenCounts::default();
+            st.store.updated_at_unix = now;
+            let snapshot = st.store.clone();
+            drop(st);
+            let _ = save_store(&snapshot);
+        } else {
+            // Keep the stored IP in sync (normalizes formatting) without resetting.
+            if st.store.current_ip.as_deref() != Some(ip.as_str()) && ip != "unknown" {
+                st.store.current_ip = Some(ip.clone());
+                st.store.updated_at_unix = now;
+                let snapshot = st.store.clone();
+                st.current_ip = ip;
+                drop(st);
+                let _ = save_store(&snapshot);
+            } else {
+                st.current_ip = ip;
+            }
+        }
+    }
+    token_stats_snapshot()
+}
+
+fn normalize_ip_key(ip: &str) -> String {
+    let ip = ip.trim().to_lowercase();
+    if ip.is_empty() || ip == "unknown" {
+        return "unknown".to_string();
+    }
+    // IPv4 (or IPv4-mapped) stays as-is.
+    if !ip.contains(':') {
+        return ip;
+    }
+    // IPv6: compare by /64 prefix (first 4 hextets), like opencode-infinite.
+    // This treats the same /64 as the same egress identity while still detecting
+    // real rotations to a different /64.
+    let ip = ip.split('%').next().unwrap_or(&ip).to_string();
+    let mut parts: Vec<String> = if ip.contains("::") {
+        let mut sides = ip.splitn(2, "::");
+        let left = sides.next().unwrap_or("");
+        let right = sides.next().unwrap_or("");
+        let left_parts: Vec<String> = if left.is_empty() {
+            Vec::new()
+        } else {
+            left.split(':').map(|s| s.to_string()).collect()
+        };
+        let right_parts: Vec<String> = if right.is_empty() {
+            Vec::new()
+        } else {
+            right.split(':').map(|s| s.to_string()).collect()
+        };
+        let missing = 8usize.saturating_sub(left_parts.len() + right_parts.len());
+        let mut out = left_parts;
+        out.extend(std::iter::repeat_n("0".to_string(), missing));
+        out.extend(right_parts);
+        out
+    } else {
+        ip.split(':').map(|s| s.to_string()).collect()
+    };
+    while parts.len() < 8 {
+        parts.push("0".to_string());
+    }
+    parts
+        .into_iter()
+        .take(4)
+        .map(|p| format!("{:0>4}", &p.chars().take(4).collect::<String>()))
+        .collect::<Vec<_>>()
+        .join(":")
+}
+
+fn same_ip(a: &str, b: &str) -> bool {
+    let ka = normalize_ip_key(a);
+    let kb = normalize_ip_key(b);
+    ka != "unknown" && ka == kb
+}
+
 fn resolve_current_ip() -> String {
     let cfg = load_config();
-    // Prefer the IP cached by the rotator; resolve through the local proxy when absent.
-    let cached = load_state().current_ip.unwrap_or_default();
-    if !cached.trim().is_empty() {
-        return cached;
+    // Always probe the real egress IP through the configured proxy so external
+    // IP changes (including IPv6 changes made by other apps/tools) are detected.
+    // Fall back to the rotator's cached state only when the probe fails.
+    match fetch_ip(&cfg.proxy) {
+        Ok(ip) if !ip.trim().is_empty() && ip.trim() != "unknown" => ip,
+        _ => {
+            let cached = load_state().current_ip.unwrap_or_default();
+            if !cached.trim().is_empty() {
+                cached
+            } else {
+                "unknown".to_string()
+            }
+        }
     }
-    fetch_ip(&cfg.proxy).unwrap_or_else(|_| "unknown".to_string())
+}
+
+fn refresh_ip_if_changed(force: bool, last_check: &mut Instant) {
+    let min_interval = Duration::from_secs(5);
+    if !force && last_check.elapsed() < min_interval {
+        return;
+    }
+    let ip = resolve_current_ip();
+    *last_check = Instant::now();
+    let mut st = tracker().lock().unwrap_or_else(|e| e.into_inner());
+    let prev = st.current_ip.clone();
+    if prev.trim().is_empty() || prev == "unknown" || !same_ip(&prev, &ip) {
+        st.current_ip = ip.clone();
+        // Internal reset: a new egress IP means a fresh limit bucket.
+        if st.store.current_ip.as_deref() != Some(ip.as_str()) {
+            st.store.current_ip = Some(ip.clone());
+            st.store.current_limit = TokenCounts::default();
+            st.store.updated_at_unix = now_unix();
+            let snapshot = st.store.clone();
+            drop(st);
+            let _ = save_store(&snapshot);
+        }
+    }
 }
 
 struct ChildGuard(Child);
@@ -254,21 +388,14 @@ fn run_sse_loop() -> Result<(), String> {
         }
         let line = line.trim_end_matches(['\r', '\n']);
         if line.is_empty() {
+            // Poll egress even when there are no usage events, so an external IP
+            // change (e.g. IPv6 changed by another app) resets Current Limit.
+            refresh_ip_if_changed(false, &mut last_ip_check);
             if !block.is_empty() {
                 if let Some((session_id, counts)) = parse_sse_usage(&block) {
-                    let cached_ip = {
-                        let st = tracker().lock().unwrap_or_else(|e| e.into_inner());
-                        st.current_ip.clone()
-                    };
-                    if last_ip_check.elapsed() >= Duration::from_secs(5)
-                        || cached_ip.trim().is_empty()
-                        || cached_ip == "unknown"
-                    {
-                        let ip = resolve_current_ip();
-                        let mut st = tracker().lock().unwrap_or_else(|e| e.into_inner());
-                        st.current_ip = ip;
-                        last_ip_check = Instant::now();
-                    }
+                    // Force a fresh probe at usage time so a new limit bucket starts
+                    // on the correct IP.
+                    refresh_ip_if_changed(true, &mut last_ip_check);
                     let ip = {
                         let st = tracker().lock().unwrap_or_else(|e| e.into_inner());
                         st.current_ip.clone()
@@ -378,7 +505,11 @@ fn apply_usage(session_id: &str, new_counts: TokenCounts, ip: &str) {
     st.store.sessions.insert(session_id.to_string(), new_counts);
 
     // Internal only: keep the current-IP bucket, never a per-IP history.
-    if st.store.current_ip.as_deref() != Some(ip) {
+    let ip_changed = match st.store.current_ip.as_deref() {
+        Some(prev) => !same_ip(prev, ip),
+        None => true,
+    };
+    if ip_changed {
         st.store.current_ip = Some(ip.to_string());
         st.store.current_limit = TokenCounts::default();
     }
@@ -499,6 +630,18 @@ mod tests {
         let (sid, c) = parse_sse_usage(block).unwrap();
         assert_eq!(sid, "ses_x");
         assert_eq!(c.total, 15);
+    }
+
+    #[test]
+    fn normalize_ip_key_groups_ipv6_by_64() {
+        assert_eq!(
+            normalize_ip_key("2606:4700:4700:1111::abcd"),
+            normalize_ip_key("2606:4700:4700:1111:0:0:0:9999")
+        );
+        assert_ne!(
+            normalize_ip_key("2606:4700:4700:1111::abcd"),
+            normalize_ip_key("2606:4700:4700:2222::abcd")
+        );
     }
 
     #[test]

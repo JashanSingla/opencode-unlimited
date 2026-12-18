@@ -184,7 +184,7 @@ fn run_loop(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> Result<(),
         // 1-second countdown tick
         if last_second.elapsed() >= Duration::from_secs(1) {
             last_second = Instant::now();
-            app.token_stats = core::token_stats_snapshot();
+            app.token_stats = core::refresh_current_limit_from_egress(false);
             if app.auto_on
                 && !app.is_changing
                 && !app.is_updating
