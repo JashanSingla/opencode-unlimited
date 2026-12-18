@@ -7,7 +7,7 @@ members = [
 resolver = "2"
 
 [workspace.package]
-version = "0.4.2"
+version = "0.4.3"
 edition = "2024"
 authors = ["Jashan Singla <janusingla3007@gmail.com>"]
 license = "MIT"
@@ -29,3 +29,7 @@ opencode-unlimited-core = { path = "crates/core" }
 strip = true
 lto = "thin"
 codegen-units = 1
+
+
+[patch.crates-io]
+xattr = { path = "vendor/xattr-0.2.3" }

@@ -172,7 +172,7 @@ jobs:
       - name: Install Linux GUI deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y pkg-config libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libwayland-dev libx11-dev libfontconfig1-dev libfreetype6-dev libssl-dev desktop-file-utils rpm rpm-build
+          sudo apt-get install -y pkg-config libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libwayland-dev libx11-dev libfontconfig1-dev libfreetype6-dev libssl-dev desktop-file-utils rpm
       - name: Build desktop
         run: cargo build --release -p opencode-unlimited-desktop --target ${{ matrix.target }}
       - name: Package deb/rpm/appimage inputs
@@ -233,7 +233,7 @@ jobs:
           find "$RPMROOT/RPMS" -name '*.rpm' -exec cp {} dist/${{ matrix.rpm_asset }} \;
 
           # AppImage (best-effort using linuxdeploy/appimagetool)
-          sudo apt-get install -y libfuse2
+          sudo apt-get install -y libfuse2 || sudo apt-get install -y libfuse2t64 || true
           mkdir -p AppDir/usr/bin AppDir/usr/share/applications AppDir/usr/share/icons/hicolor/256x256/apps
           install -m 755 "$BIN" AppDir/usr/bin/opencode-unlimited-desktop
           install -m 644 assets/logo.png AppDir/opencode-unlimited.png
@@ -370,6 +370,7 @@ jobs:
       - build-desktop-linux
       - build-desktop-windows
       - build-desktop-macos
+    if: always()
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4

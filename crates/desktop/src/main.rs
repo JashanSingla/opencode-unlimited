@@ -1,5 +1,5 @@
 use gpui::{
-    App, Application, Bounds, ClipboardItem, Context, CursorStyle, FocusHandle, Focusable,
+    App, Application, Bounds, Context, CursorStyle, FocusHandle, Focusable,
     FontWeight, KeyDownEvent, MouseButton, Render, Timer, Window, WindowBackgroundAppearance,
     WindowBounds, WindowOptions, div, prelude::*, px, relative, rgba, size,
 };
@@ -219,7 +219,7 @@ impl WarpWidget {
                 .background_spawn(async move { core::connect_opencode_proxy() })
                 .await;
             let _ = this.update(cx, |this, cx| {
-                self.is_opencode_action = false;
+                this.is_opencode_action = false;
                 match result {
                     Ok(msg) => this.status = msg,
                     Err(e) => this.status = format!("Connect failed: {e}"),
@@ -247,7 +247,7 @@ impl WarpWidget {
                 .background_spawn(async move { core::disconnect_opencode_proxy() })
                 .await;
             let _ = this.update(cx, |this, cx| {
-                self.is_opencode_action = false;
+                this.is_opencode_action = false;
                 match result {
                     Ok(msg) => this.status = msg,
                     Err(e) => this.status = format!("Disconnect failed: {e}"),
@@ -256,6 +256,35 @@ impl WarpWidget {
             });
         })
         .detach();
+    }
+
+    fn busy(&self) -> bool {
+        self.is_changing
+            || self.is_updating
+            || self.is_installing_unlimited
+            || self.is_enabling_unlimited
+            || self.is_opencode_action
+            || self.is_installing_dep
+    }
+
+    fn check_connection(&mut self, cx: &mut Context<Self>) {
+        if self.busy() {
+            return;
+        }
+        self.is_opencode_action = true;
+        self.status = "Checking Opencode proxy connection...".to_string();
+        cx.notify();
+        cx.spawn(async move |this, cx: &mut gpui::AsyncApp| {
+            let result = cx.background_spawn(async move { core::check_opencode_connection() }).await;
+            let _ = this.update(cx, |this, cx| {
+                this.is_opencode_action = false;
+                match result {
+                    Ok(msg) => this.status = msg,
+                    Err(e) => this.status = format!("Check failed: {e}"),
+                }
+                cx.notify();
+            });
+        }).detach();
     }
 
     fn check_for_updates(&mut self, cx: &mut Context<Self>) {
@@ -435,7 +464,7 @@ impl WarpWidget {
         }
 
         // Service dependencies (warp-cli / warp-svc)
-        self.install_unlimited_ui(cx);
+        self.install_unlimited(cx);
     }
 }
 
@@ -1075,7 +1104,7 @@ impl Render for WarpWidget {
                                             btn = btn.on_mouse_up(
                                                 MouseButton::Left,
                                                 cx.listener(|this, _, _w, cx| {
-                                                    this.enable_unlimited_service_ui(cx);
+                                                    this.enable_unlimited_service(cx);
                                                 }),
                                             );
                                         }
@@ -1096,7 +1125,7 @@ impl Render for WarpWidget {
                                             btn = btn.on_mouse_up(
                                                 MouseButton::Left,
                                                 cx.listener(|this, _, _w, cx| {
-                                                    this.install_unlimited_ui(cx);
+                                                    this.install_unlimited(cx);
                                                 }),
                                             );
                                         }
