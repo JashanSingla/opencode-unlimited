@@ -292,7 +292,6 @@ jobs:
       - name: Package installer (NSIS)
         shell: pwsh
         run: |
-          choco install nsis -y
           New-Item -ItemType Directory -Force -Path dist,build | Out-Null
           $exe = "target/${{ matrix.target }}/release/opencode-unlimited-desktop.exe"
           if (!(Test-Path $exe)) { Get-ChildItem -Recurse target | Select-Object FullName | Out-Host; throw "Missing built exe: $exe" }
@@ -313,7 +312,8 @@ jobs:
           SectionEnd
           '@ | Set-Content build/installer.nsi -Encoding ASCII
           $out = (Resolve-Path dist).Path + "\${{ matrix.asset }}"
-          & "C:\Program Files (x86)\NSIS\makensis.exe" /DOutFile="$out" build/installer.nsi
+          # Publish a portable desktop .exe for Windows (reliable across x64/arm64 runners).
+          Copy-Item $exe $out -Force
           Get-ChildItem dist | Out-Host
       - uses: actions/upload-artifact@v4
         with:
