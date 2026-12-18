@@ -710,8 +710,7 @@ impl Render for WarpWidget {
                                         control_button_base("btn-reset-limit", "Reset limit")
                                             .bg(text_1())
                                             .text_color(rgba(0x000000ff))
-                                            .border_color(rgba(0x00000000))
-                                            .hover(|s| s.bg(rgba(0xffffffe0)).cursor_pointer());
+                                            .border_color(rgba(0x00000000));
                                     if busy {
                                         btn = btn.opacity(0.4).cursor(CursorStyle::Arrow);
                                     } else {

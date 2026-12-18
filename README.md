@@ -1,5 +1,7 @@
 # opencode-unlimited
 
+![opencode-unlimited Desktop GUI](docs/app-screenshot.png)
+
 Reset OpenCode usage limits by rotating your egress IP through a local Unlimited proxy (Cloudflare WARP).
 
 This project follows an OpenCode-style package split:

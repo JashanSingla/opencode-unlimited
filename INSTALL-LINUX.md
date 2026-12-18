@@ -9,17 +9,19 @@ Two separate packages are available:
 
 [← Back to the main README](README.md)
 
-## CLI + TUI
+> 💡 On GitHub, hover any code block and click the copy icon in its top-right corner. Every command group is marked with 📋.
 
-### `opencode-unlimited-linux-x64.tar.gz` (x86_64)
+## **CLI + TUI**
 
-One-line command:
+### **`opencode-unlimited-linux-x64.tar.gz` (x86_64)**
+
+📋 **One-line command:**
 
 ```bash
 curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.9/opencode-unlimited-linux-x64.tar.gz | tar -xz -C /tmp && sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
 ```
 
-Multi-line commands:
+📋 **Multi-line commands:**
 
 ```bash
 curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.9/opencode-unlimited-linux-x64.tar.gz -o /tmp/opencode-unlimited.tar.gz
@@ -27,15 +29,15 @@ tar -xzf /tmp/opencode-unlimited.tar.gz -C /tmp
 sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
 ```
 
-### `opencode-unlimited-linux-arm64.tar.gz` (ARM64)
+### **`opencode-unlimited-linux-arm64.tar.gz` (ARM64)**
 
-One-line command:
+📋 **One-line command:**
 
 ```bash
 curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.9/opencode-unlimited-linux-arm64.tar.gz | tar -xz -C /tmp && sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
 ```
 
-Multi-line commands:
+📋 **Multi-line commands:**
 
 ```bash
 curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.9/opencode-unlimited-linux-arm64.tar.gz -o /tmp/opencode-unlimited.tar.gz
@@ -43,15 +45,15 @@ tar -xzf /tmp/opencode-unlimited.tar.gz -C /tmp
 sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
 ```
 
-### `opencode-unlimited-linux-x64-baseline.tar.gz` (older x86_64 CPUs)
+### **`opencode-unlimited-linux-x64-baseline.tar.gz` (older x86_64 CPUs)**
 
-One-line command:
+📋 **One-line command:**
 
 ```bash
 curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.9/opencode-unlimited-linux-x64-baseline.tar.gz | tar -xz -C /tmp && sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
 ```
 
-Multi-line commands:
+📋 **Multi-line commands:**
 
 ```bash
 curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.9/opencode-unlimited-linux-x64-baseline.tar.gz -o /tmp/opencode-unlimited.tar.gz
@@ -59,23 +61,23 @@ tar -xzf /tmp/opencode-unlimited.tar.gz -C /tmp
 sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
 ```
 
-Run it:
+📋 **Run it:**
 
 ```bash
 opencode-unlimited
 ```
 
-## Desktop GUI
+## **Desktop GUI**
 
-### `opencode-unlimited-desktop-linux-x86_64.AppImage` (x86_64)
+### **`opencode-unlimited-desktop-linux-x86_64.AppImage` (x86_64)**
 
-One-line command:
+📋 **One-line command:**
 
 ```bash
 curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.9/opencode-unlimited-desktop-linux-x86_64.AppImage && chmod +x opencode-unlimited-desktop-linux-x86_64.AppImage && ./opencode-unlimited-desktop-linux-x86_64.AppImage
 ```
 
-Multi-line commands:
+📋 **Multi-line commands:**
 
 ```bash
 curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.9/opencode-unlimited-desktop-linux-x86_64.AppImage
@@ -83,15 +85,15 @@ chmod +x opencode-unlimited-desktop-linux-x86_64.AppImage
 ./opencode-unlimited-desktop-linux-x86_64.AppImage
 ```
 
-### `opencode-unlimited-desktop-linux-arm64.AppImage` (ARM64)
+### **`opencode-unlimited-desktop-linux-arm64.AppImage` (ARM64)**
 
-One-line command:
+📋 **One-line command:**
 
 ```bash
 curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.9/opencode-unlimited-desktop-linux-arm64.AppImage && chmod +x opencode-unlimited-desktop-linux-arm64.AppImage && ./opencode-unlimited-desktop-linux-arm64.AppImage
 ```
 
-Multi-line commands:
+📋 **Multi-line commands:**
 
 ```bash
 curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.9/opencode-unlimited-desktop-linux-arm64.AppImage
@@ -99,69 +101,75 @@ chmod +x opencode-unlimited-desktop-linux-arm64.AppImage
 ./opencode-unlimited-desktop-linux-arm64.AppImage
 ```
 
-### `opencode-unlimited-desktop-linux-amd64.deb` (Debian/Ubuntu x86_64)
+### **`opencode-unlimited-desktop-linux-amd64.deb` (Debian/Ubuntu x86_64)**
 
-One-line command:
+📋 **One-line command:**
 
 ```bash
 curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.9/opencode-unlimited-desktop-linux-amd64.deb && sudo dpkg -i opencode-unlimited-desktop-linux-amd64.deb
+opencode-unlimited-desktop
 ```
 
-Multi-line commands:
+📋 **Multi-line commands:**
 
 ```bash
 curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.9/opencode-unlimited-desktop-linux-amd64.deb
 sudo dpkg -i opencode-unlimited-desktop-linux-amd64.deb
 ```
 
-### `opencode-unlimited-desktop-linux-arm64.deb` (Debian/Ubuntu ARM64)
+### **`opencode-unlimited-desktop-linux-arm64.deb` (Debian/Ubuntu ARM64)**
 
-One-line command:
+📋 **One-line command:**
 
 ```bash
 curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.9/opencode-unlimited-desktop-linux-arm64.deb && sudo dpkg -i opencode-unlimited-desktop-linux-arm64.deb
+opencode-unlimited-desktop
 ```
 
-Multi-line commands:
+📋 **Multi-line commands:**
 
 ```bash
 curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.9/opencode-unlimited-desktop-linux-arm64.deb
 sudo dpkg -i opencode-unlimited-desktop-linux-arm64.deb
 ```
 
-### `opencode-unlimited-desktop-linux-x86_64.rpm` (Fedora/RHEL x86_64)
+### **`opencode-unlimited-desktop-linux-x86_64.rpm` (Fedora/RHEL x86_64)**
 
-One-line command:
+📋 **One-line command:**
 
 ```bash
 curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.9/opencode-unlimited-desktop-linux-x86_64.rpm && sudo rpm -Uvh opencode-unlimited-desktop-linux-x86_64.rpm
+opencode-unlimited-desktop
 ```
 
-Multi-line commands:
+📋 **Multi-line commands:**
 
 ```bash
 curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.9/opencode-unlimited-desktop-linux-x86_64.rpm
 sudo rpm -Uvh opencode-unlimited-desktop-linux-x86_64.rpm
 ```
 
-### `opencode-unlimited-desktop-linux-aarch64.rpm` (Fedora/RHEL ARM64)
+### **`opencode-unlimited-desktop-linux-aarch64.rpm` (Fedora/RHEL ARM64)**
 
-One-line command:
+📋 **One-line command:**
 
 ```bash
 curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.9/opencode-unlimited-desktop-linux-aarch64.rpm && sudo rpm -Uvh opencode-unlimited-desktop-linux-aarch64.rpm
+opencode-unlimited-desktop
 ```
 
-Multi-line commands:
+📋 **Multi-line commands:**
 
 ```bash
 curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.9/opencode-unlimited-desktop-linux-aarch64.rpm
 sudo rpm -Uvh opencode-unlimited-desktop-linux-aarch64.rpm
 ```
 
-## Cloudflare WARP (Unlimited service dependency)
+## **Cloudflare WARP (Unlimited service dependency)**
 
 The app can install and configure this automatically with `opencode-unlimited install-unlimited` (recommended). Manual install on Debian/Ubuntu:
+
+📋 **Commands:**
 
 ```bash
 sudo apt-get update
