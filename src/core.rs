@@ -233,6 +233,14 @@ pub fn stop_running_process() -> Result<Option<u32>, String> {
     Ok(Some(pid))
 }
 
+
+fn command_exists(name: &str) -> bool {
+    Command::new("which")
+        .arg(name)
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false)
+}
 pub fn format_seconds(secs: u64) -> String {
     let m = secs / 60;
     let s = secs % 60;
@@ -938,4 +946,42 @@ systemctl is-active --quiet warp-svc
 
     msg.push('.');
     Ok(msg)
+}
+
+
+#[allow(dead_code)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DependencyStatus {
+    pub name: String,
+    pub ok: bool,
+    pub detail: String,
+}
+
+#[allow(dead_code)]
+pub fn check_dependencies() -> Vec<DependencyStatus> {
+    let mut out = Vec::new();
+    for name in ["warp-cli", "warp-svc", "curl"] {
+        let ok = command_exists(name);
+        out.push(DependencyStatus {
+            name: name.to_string(),
+            ok,
+            detail: if ok { "Installed".to_string() } else { "Missing".to_string() },
+        });
+    }
+    out
+}
+
+#[allow(dead_code)]
+pub fn missing_dependencies() -> Vec<String> {
+    check_dependencies().into_iter().filter(|d| !d.ok).map(|d| d.name).collect()
+}
+
+#[allow(dead_code)]
+pub fn install_curl() -> Result<String, String> {
+    run_privileged_shell("apt-get update && apt-get install -y curl")?;
+    if command_exists("curl") {
+        Ok("curl installed.".to_string())
+    } else {
+        Err("curl install command completed but curl is still missing".to_string())
+    }
 }
