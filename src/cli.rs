@@ -233,54 +233,38 @@ fn cmd_auto(args: AutoArgs) -> Result<(), String> {
 
     let mut rotations_done: u64 = 0;
     let mut next_due_in = 0u64; // rotate immediately on start
-    let mut current_ip = core::fetch_ip(&config.proxy).ok();
 
     save_auto_state(
-        &current_ip,
+        &None,
         interval,
         next_due_in,
         true,
-        Some("Auto-rotate started".to_string()),
+        Some("Auto reset limit started".to_string()),
     );
 
     while running.load(Ordering::SeqCst) {
         if next_due_in == 0 {
-            let prev = current_ip.clone();
             if !args.quiet {
-                println!("[{}] Rotating...", now_hms());
+                println!("[{}] Resetting limit...", now_hms());
                 io::stdout().flush().ok();
             }
-            let result = core::rotate_ip(&config.proxy, prev.as_deref());
+            let result = core::rotate_ip(&config.proxy, None);
             match result {
-                Ok(new_ip) => {
-                    let changed = prev.as_ref().map(|p| p != &new_ip).unwrap_or(true);
-                    if changed {
-                        println!("[{}] Limit reset (IP changed): {}", now_hms(), new_ip);
-                    } else {
-                        println!(
-                            "[{}] Limit reset attempted (IP unchanged): {}",
-                            now_hms(),
-                            new_ip
-                        );
-                    }
-                    current_ip = Some(new_ip.clone());
+                Ok(_new_ip) => {
+                    println!("[{}] Limit reset completed", now_hms());
                     rotations_done += 1;
                     save_auto_state(
-                        &current_ip,
+                        &None,
                         interval,
                         interval,
                         true,
-                        Some(if changed {
-                            "Limit reset (IP changed)".into()
-                        } else {
-                            "Limit reset attempted (IP unchanged)".into()
-                        }),
+                        Some("Limit reset completed".to_string()),
                     );
                 }
                 Err(e) => {
                     println!("[{}] Rotation failed: {}", now_hms(), e);
                     save_auto_state(
-                        &current_ip,
+                        &None,
                         interval,
                         interval,
                         true,
@@ -299,7 +283,7 @@ fn cmd_auto(args: AutoArgs) -> Result<(), String> {
 
             next_due_in = interval;
         } else {
-            save_auto_state(&current_ip, interval, next_due_in, true, None);
+            save_auto_state(&None, interval, next_due_in, true, None);
             if !args.quiet {
                 print!(
                     "\r[{}] Next rotation in {}     ",
@@ -321,7 +305,7 @@ fn cmd_auto(args: AutoArgs) -> Result<(), String> {
     }
 
     save_auto_state(
-        &current_ip,
+        &None,
         interval,
         0,
         false,
