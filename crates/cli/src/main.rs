@@ -42,7 +42,7 @@ pub enum CommandKind {
     Config(ConfigArgs),
     /// Check for updates and install the latest release
     Update(UpdateArgs),
-    /// Enable and start Unlimited service
+    /// Enable Unlimited service and configure proxy (127.0.0.1:40000)
     #[command(name = "enable-unlimited")]
     EnableUnlimited,
     /// Install Unlimited and configure local proxy mode (127.0.0.1:40000)

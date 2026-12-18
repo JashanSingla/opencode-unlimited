@@ -36,16 +36,14 @@ pub fn connect_opencode_proxy() -> Result<String, String> {
     run_cmd("opencode", &["service", "set", "env", "HTTP_PROXY", proxy])?;
     run_cmd("opencode", &["service", "set", "env", "HTTPS_PROXY", proxy])?;
     run_cmd("opencode", &["service", "start"])?;
-    Ok(format!(
-        "Opencode service configured to use proxy {proxy} and started"
-    ))
+    Ok("Opencode connected to opencode unlimited".to_string())
 }
 
 pub fn disconnect_opencode_proxy() -> Result<String, String> {
     let _ = run_cmd("opencode", &["service", "unset", "env", "HTTP_PROXY"]);
     let _ = run_cmd("opencode", &["service", "unset", "env", "HTTPS_PROXY"]);
     run_cmd("opencode", &["service", "start"])?;
-    Ok("Opencode proxy env removed and service started (normal network)".to_string())
+    Ok("Opencode disconnected from opencode unlimited".to_string())
 }
 
 pub fn parse_opencode_pid(info_json: &str) -> Result<u64, String> {
@@ -86,31 +84,22 @@ pub fn count_proxy_sockets_from_ss(ss_output: &str, pid: u64) -> (usize, usize) 
 }
 
 pub fn format_opencode_connection_report(r: &OpencodeConnectionReport) -> String {
-    let mut msg = format!("service pid={} | ", r.pid);
+    let mut msg = format!("service pid={}\n", r.pid);
     if !r.socket_check_available {
         if r.env_ok {
-            msg.push_str("CONFIGURED - proxy env is set, but socket check unavailable (missing ss/lsof/netstat); send a prompt then recheck");
+            msg.push_str("FIRST Send A Prompt In Opencode Then Check Again");
         } else {
-            msg.push_str(
-                "NO - proxy env not set; socket check unavailable (missing ss/lsof/netstat)",
-            );
+            msg.push_str("Connect Opencode To Opencode Unlimited");
         }
         return msg;
     }
     if r.env_ok && r.proxied > 0 && r.direct == 0 {
-        msg.push_str("YES - model egress is going through Unlimited proxy 127.0.0.1:40000");
+        msg.push_str("YES :  Your Unlimited Connection Is Perfect");
     } else if r.env_ok && r.direct == 0 {
-        msg.push_str("CONFIGURED - service proxy env set, no active proxy connection (send a prompt then check again)");
-    } else if !r.env_ok {
-        msg.push_str(&format!(
-            "NO - service proxy env not set (proxied={} direct={} tool={})",
-            r.proxied, r.direct, r.socket_check_tool
-        ));
+        msg.push_str("FIRST Send A Prompt In Opencode Then Check Again");
     } else {
-        msg.push_str(&format!(
-            "NO - model egress NOT via Unlimited proxy (env_ok={} proxied={} direct={} tool={})",
-            r.env_ok, r.proxied, r.direct, r.socket_check_tool
-        ));
+        // env not set, or direct bypass sockets detected
+        msg.push_str("Connect Opencode To Opencode Unlimited");
     }
     msg
 }

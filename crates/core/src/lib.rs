@@ -105,6 +105,32 @@ mod tests {
             socket_check_available: false,
             socket_check_tool: "none".into(),
         });
-        assert!(msg.contains("socket check unavailable"));
+        assert!(msg.contains("FIRST Send A Prompt In Opencode Then Check Again"));
+    }
+
+    #[test]
+    fn format_report_yes_when_proxy_env_and_proxied_socket() {
+        let msg = format_opencode_connection_report(&OpencodeConnectionReport {
+            pid: 7,
+            env_ok: true,
+            proxied: 1,
+            direct: 0,
+            socket_check_available: true,
+            socket_check_tool: "ss".into(),
+        });
+        assert!(msg.contains("YES :  Your Unlimited Connection Is Perfect"));
+    }
+
+    #[test]
+    fn format_report_no_when_env_missing() {
+        let msg = format_opencode_connection_report(&OpencodeConnectionReport {
+            pid: 7,
+            env_ok: false,
+            proxied: 0,
+            direct: 0,
+            socket_check_available: true,
+            socket_check_tool: "ss".into(),
+        });
+        assert!(msg.contains("Connect Opencode To Opencode Unlimited"));
     }
 }

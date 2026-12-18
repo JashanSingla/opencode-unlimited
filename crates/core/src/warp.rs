@@ -124,6 +124,63 @@ fn ensure_systemd_available() -> Result<(), String> {
     Ok(())
 }
 
+fn configure_unlimited_proxy() -> Result<String, String> {
+    // Give the service a moment to come up before client config.
+    thread::sleep(Duration::from_secs(1));
+
+    let (reg_ok, reg_msg) = svc_cli_try(&[
+        &["--accept-tos", "registration", "new"],
+        &["--accept-tos", "register"],
+        &["registration", "new"],
+        &["register"],
+    ]);
+    let (port_ok, port_msg) = svc_cli_try(&[
+        &["--accept-tos", "proxy", "port", "40000"],
+        &["proxy", "port", "40000"],
+    ]);
+    let (mode_ok, mode_msg) =
+        svc_cli_try(&[&["--accept-tos", "mode", "proxy"], &["mode", "proxy"]]);
+    let (connect_ok, _connect_msg) = svc_cli_try(&[&["--accept-tos", "connect"], &["connect"]]);
+
+    if !command_exists("warp-cli") {
+        return Err(
+            "`warp-cli` was not found. Install Unlimited first.".to_string(),
+        );
+    }
+
+    let mut msg = String::new();
+    msg.push_str(if reg_ok {
+        "Registration ok."
+    } else {
+        "Registration may need manual step."
+    });
+    msg.push_str(if port_ok && mode_ok {
+        " Proxy set to 127.0.0.1:40000."
+    } else {
+        " Proxy config may need manual step."
+    });
+    if connect_ok {
+        msg.push_str(" Connected.");
+    }
+    if !reg_ok || !port_ok || !mode_ok {
+        let detail = [
+            (!reg_ok).then_some(reg_msg),
+            (!port_ok).then_some(port_msg),
+            (!mode_ok).then_some(mode_msg),
+        ]
+        .into_iter()
+        .flatten()
+        .find(|s| !s.is_empty());
+        if let Some(d) = detail {
+            msg.push_str(&format!(
+                " ({})",
+                d.lines().next().unwrap_or("check service")
+            ));
+        }
+    }
+    Ok(msg)
+}
+
 pub fn enable_unlimited_service() -> Result<String, String> {
     #[cfg(target_os = "linux")]
     {
@@ -135,32 +192,32 @@ pub fn enable_unlimited_service() -> Result<String, String> {
             .ok()
             .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
             .unwrap_or_default();
-        return Ok(if active == "active" {
+        let service_msg = if active == "active" {
             "Unlimited service enabled (active).".to_string()
         } else {
             format!(
-                "Enable command completed (service: {}).",
-                if active.is_empty() {
-                    "unknown"
-                } else {
-                    &active
-                }
+                "Unlimited service enable command completed (service: {}).",
+                if active.is_empty() { "unknown" } else { &active }
             )
-        });
+        };
+        let config_msg = configure_unlimited_proxy()?;
+        return Ok(format!("{service_msg} {config_msg}"));
     }
     #[cfg(target_os = "macos")]
     {
         let _ = run_privileged_shell(
             "launchctl enable system/com.cloudflare.1dot1dot1dot1.macos 2>/dev/null || true; launchctl kickstart -k system/com.cloudflare.1dot1dot1dot1.macos 2>/dev/null || true",
         );
-        return Ok("Enable/start command sent for Cloudflare WARP service (macOS).".to_string());
+        let config_msg = configure_unlimited_proxy()?;
+        return Ok(format!("Enable/start command sent for Cloudflare WARP service (macOS). {config_msg}"));
     }
     #[cfg(windows)]
     {
         let _ = run_privileged_shell(
             "sc.exe config CloudflareWARP start= auto; sc.exe start CloudflareWARP",
         );
-        return Ok("Enable/start command sent for Cloudflare WARP service (Windows).".to_string());
+        let config_msg = configure_unlimited_proxy()?;
+        return Ok(format!("Enable/start command sent for Cloudflare WARP service (Windows). {config_msg}"));
     }
     #[allow(unreachable_code)]
     Err("Unsupported platform".to_string())
@@ -215,58 +272,8 @@ Start-Service CloudflareWARP -ErrorAction SilentlyContinue
         run_privileged_shell(script)?;
     }
 
-    thread::sleep(Duration::from_secs(1));
-    let (reg_ok, reg_msg) = svc_cli_try(&[
-        &["--accept-tos", "registration", "new"],
-        &["--accept-tos", "register"],
-        &["registration", "new"],
-        &["register"],
-    ]);
-    let (port_ok, port_msg) = svc_cli_try(&[
-        &["--accept-tos", "proxy", "port", "40000"],
-        &["proxy", "port", "40000"],
-    ]);
-    let (mode_ok, mode_msg) =
-        svc_cli_try(&[&["--accept-tos", "mode", "proxy"], &["mode", "proxy"]]);
-    let (connect_ok, _connect_msg) = svc_cli_try(&[&["--accept-tos", "connect"], &["connect"]]);
-
-    if !command_exists("warp-cli") {
-        return Err(
-            "Install finished but `warp-cli` was not found. Open Cloudflare WARP once, then retry."
-                .to_string(),
-        );
-    }
-    let mut msg = "Installation done. Unlimited installed.".to_string();
-    msg.push_str(if reg_ok {
-        " Registration ok."
-    } else {
-        " Registration may need manual step."
-    });
-    msg.push_str(if port_ok && mode_ok {
-        " Proxy set to 127.0.0.1:40000."
-    } else {
-        " Proxy config may need manual step."
-    });
-    if connect_ok {
-        msg.push_str(" Connected.");
-    }
-    if !reg_ok || !port_ok || !mode_ok {
-        let detail = [
-            (!reg_ok).then_some(reg_msg),
-            (!port_ok).then_some(port_msg),
-            (!mode_ok).then_some(mode_msg),
-        ]
-        .into_iter()
-        .flatten()
-        .find(|s| !s.is_empty());
-        if let Some(d) = detail {
-            msg.push_str(&format!(
-                " ({})",
-                d.lines().next().unwrap_or("check service")
-            ));
-        }
-    }
-    Ok(msg)
+    let config_msg = configure_unlimited_proxy()?;
+    Ok(format!("Installation done. Unlimited installed. {config_msg}"))
 }
 
 #[allow(dead_code)]
