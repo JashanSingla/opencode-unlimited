@@ -26,10 +26,8 @@ pub enum CommandKind {
     Dashboard,
     /// Open the GPUI desktop widget
     Gui,
-    /// Show current status (service/proxy/auto-reset state)
+    /// Show current status (service/proxy/auto-reset/dependencies)
     Status,
-    /// Fetch and display current public IP (diagnostic)
-    Refresh,
     /// Reset limit now (rotate Unlimited IP once)
     #[command(name = "reset-limit", alias = "change")]
     ResetLimit,
@@ -97,7 +95,6 @@ pub fn run() -> Result<(), String> {
         CommandKind::Dashboard => tui::run(),
         CommandKind::Gui => run_gui(),
         CommandKind::Status => cmd_status(),
-        CommandKind::Refresh => cmd_refresh(),
         CommandKind::ResetLimit => cmd_change(),
         CommandKind::Auto(args) => cmd_auto(args),
         CommandKind::Stop => cmd_stop(),
@@ -133,15 +130,20 @@ fn print_kv(label: &str, value: &str) {
 fn cmd_status() -> Result<(), String> {
     let config = core::load_config();
     let state = core::load_state();
-    let ip = core::fetch_ip(&config.proxy).unwrap_or_else(|_| "Unavailable".to_string());
     let svc = core::service_status();
 
     println!("opencode-unlimited - Status");
     println!("{}", "-".repeat(60));
-    print_kv("Current IP (via proxy)", &ip);
     print_kv("Service", &svc);
     print_kv("Proxy", &config.proxy);
     print_kv("Default interval", &format!("{}s", config.interval_secs));
+    let deps = core::check_dependencies();
+    let deps_summary = deps
+        .iter()
+        .map(|d| format!("{}={}", d.name, if d.ok { "ok" } else { "missing" }))
+        .collect::<Vec<_>>()
+        .join(" ");
+    print_kv("Dependencies", &deps_summary);
 
     let auto_status = if state.running {
         let pid = state
@@ -168,55 +170,22 @@ fn cmd_status() -> Result<(), String> {
     Ok(())
 }
 
-fn cmd_refresh() -> Result<(), String> {
-    let config = core::load_config();
-    match core::fetch_ip(&config.proxy) {
-        Ok(ip) => {
-            println!("{ip}");
-            let mut state = core::load_state();
-            state.current_ip = Some(ip);
-            state.last_status = Some("Refreshed IP".to_string());
-            state.updated_at_unix = Some(core::now_unix());
-            let _ = core::save_state(&state);
-            Ok(())
-        }
-        Err(e) => Err(e),
-    }
-}
 
 fn cmd_change() -> Result<(), String> {
     let config = core::load_config();
     println!("opencode-unlimited - Reset Limit");
     println!("{}", "-".repeat(60));
-
-    let previous = core::fetch_ip(&config.proxy).ok();
-    match &previous {
-        Some(ip) => print_kv("Current IP", ip),
-        None => print_kv("Current IP", "Unavailable"),
-    }
     println!(
         "Rotating Unlimited connection (up to {} attempts)...",
         core::MAX_ATTEMPTS
     );
     io::stdout().flush().ok();
 
-    match core::rotate_ip(&config.proxy, previous.as_deref()) {
-        Ok(new_ip) => {
-            let changed = previous.as_ref().map(|p| p != &new_ip).unwrap_or(true);
-            print_kv("New IPv6", &new_ip);
-            if changed {
-                println!("Result:           IP changed successfully");
-            } else {
-                println!("Result:           IP unchanged (kept current)");
-            }
-
+    match core::rotate_ip(&config.proxy, None) {
+        Ok(_new_ip) => {
+            println!("Result:           Limit reset completed (IP rotated).");
             let mut state = core::load_state();
-            state.current_ip = Some(new_ip);
-            state.last_status = Some(if changed {
-                "IP changed successfully".to_string()
-            } else {
-                "IP unchanged (kept current)".to_string()
-            });
+            state.last_status = Some("Limit reset completed (IP rotated)".to_string());
             state.updated_at_unix = Some(core::now_unix());
             let _ = core::save_state(&state);
             Ok(())
