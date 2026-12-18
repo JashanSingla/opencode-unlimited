@@ -37,6 +37,7 @@ struct AppState {
     ip: String,
     warp: String,
     status: String,
+    deps: String,
     message: String,
     auto_on: bool,
     interval_secs: u64,
@@ -60,6 +61,7 @@ impl AppState {
             ip: "Loading...".to_string(),
             warp: "Checking...".to_string(),
             status: "Ready".to_string(),
+            deps: format_deps(),
             message: "Keys: c reset | a auto | o connect | k check | d disconnect | u update | e enable | i install | q quit".to_string(),
             auto_on: false,
             interval_secs: interval,
@@ -104,7 +106,7 @@ fn run_loop(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> Result<(),
     let mut last_draw = Instant::now();
     let mut last_second = Instant::now();
 
-    // Initial status check
+    // Initial status + dependency check
     spawn_refresh(tx.clone(), app.config.proxy.clone());
 
     loop {
@@ -176,6 +178,7 @@ fn run_loop(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> Result<(),
                     app.status = "Done".to_string();
                     app.message = msg;
                     app.warp = core::service_status();
+                    app.deps = format_deps();
                 }
                 Msg::ActionError(e) => {
                     app.is_installing_unlimited = false;
@@ -184,6 +187,7 @@ fn run_loop(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> Result<(),
                     app.status = "Action failed".to_string();
                     app.message = e;
                     app.warp = core::service_status();
+                    app.deps = format_deps();
                 }
             }
         }
@@ -371,6 +375,20 @@ fn run_loop(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> Result<(),
     Ok(())
 }
 
+
+fn format_deps() -> String {
+    let deps = core::check_dependencies();
+    let mut parts = Vec::new();
+    for d in deps {
+        let label = match d.name.as_str() {
+            "warp-cli" => "service-cli",
+            "warp-svc" => "service-daemon",
+            other => other,
+        };
+        parts.push(format!("{}:{}", label, if d.ok { "ok" } else { "missing" }));
+    }
+    parts.join("  ")
+}
 fn parse_interval(s: &str) -> Option<u64> {
     s.trim().parse::<u64>().ok().filter(|v| *v > 0)
 }
@@ -636,6 +654,10 @@ fn ui(f: &mut Frame, app: &mut AppState) {
         Line::from(vec![
             Span::styled("Status:       ", Style::default().fg(Color::Gray)),
             Span::styled(&app.status, status_style),
+        ]),
+        Line::from(vec![
+            Span::styled("Dependencies: ", Style::default().fg(Color::Gray)),
+            Span::raw(&app.deps),
         ]),
     ])
     .block(Block::default().borders(Borders::ALL).title(" Status "));

@@ -41,6 +41,8 @@ struct WarpWidget {
     is_installing_unlimited: bool,
     is_enabling_unlimited: bool,
     is_opencode_action: bool,
+    show_settings: bool,
+    dep_status: Vec<core::DependencyStatus>,
     input_focused: bool,
     focus_handle: FocusHandle,
 }
@@ -68,8 +70,10 @@ impl WarpWidget {
         .detach();
 
         let interval = config.interval_secs.max(1);
+        let dep_status = core::check_dependencies();
+        let missing = dep_status.iter().filter(|d| !d.ok).count();
         Self {
-            status: "Ready".to_string(),
+            status: if missing == 0 { "Ready".to_string() } else { format!("{missing} dependencies missing (open Settings)") },
             auto_rotate: false,
             interval_input: interval.to_string(),
             interval_secs: interval,
@@ -79,6 +83,8 @@ impl WarpWidget {
             is_installing_unlimited: false,
             is_enabling_unlimited: false,
             is_opencode_action: false,
+            show_settings: false,
+            dep_status,
             input_focused: false,
             focus_handle,
         }
@@ -295,6 +301,7 @@ impl WarpWidget {
                     Ok(msg) => this.status = msg,
                     Err(e) => this.status = format!("Enable Unlimited failed: {e}"),
                 }
+                this.dep_status = core::check_dependencies();
                 cx.notify();
             });
         })
@@ -320,6 +327,7 @@ impl WarpWidget {
                     Ok(msg) => this.status = msg,
                     Err(e) => this.status = format!("Install Unlimited failed: {e}"),
                 }
+                this.dep_status = core::check_dependencies();
                 cx.notify();
             });
         })
@@ -367,6 +375,42 @@ impl WarpWidget {
         let m = secs / 60;
         let s = secs % 60;
         format!("{m:02}:{s:02}")
+    }
+
+    fn refresh_dependencies(&mut self, cx: &mut Context<Self>) {
+        self.dep_status = core::check_dependencies();
+        cx.notify();
+    }
+
+    fn toggle_settings(&mut self, cx: &mut Context<Self>) {
+        self.show_settings = !self.show_settings;
+        if self.show_settings {
+            self.refresh_dependencies(cx);
+        } else {
+            cx.notify();
+        }
+    }
+
+    fn install_dependency(&mut self, dep: String, cx: &mut Context<Self>) {
+        if self.busy() { return; }
+        if dep == "curl" {
+            self.is_installing_unlimited = true; // reuse busy flag
+            self.status = "Installing curl...".to_string();
+            cx.notify();
+            cx.spawn(async move |this, cx: &mut gpui::AsyncApp| {
+                let result = cx.background_spawn(async move { core::install_curl() }).await;
+                let _ = this.update(cx, |this, cx| {
+                    this.is_installing_unlimited = false;
+                    this.status = match result { Ok(m) => m, Err(e) => format!("Install failed: {e}") };
+                    this.dep_status = core::check_dependencies();
+                    cx.notify();
+                });
+            }).detach();
+            return;
+        }
+
+        // Service dependencies (warp-cli / warp-svc)
+        self.install_unlimited_ui(cx);
     }
 }
 
@@ -446,6 +490,8 @@ impl Render for WarpWidget {
             || is_installing_unlimited
             || is_enabling_unlimited
             || is_opencode_action;
+        let show_settings = self.show_settings;
+        let dep_status = self.dep_status.clone();
         let seconds_left = self.seconds_left;
         let interval_secs = self.interval_secs.max(1);
         let interval_display = if self.interval_input.is_empty() {
@@ -554,6 +600,21 @@ impl Render for WarpWidget {
                                     .flex()
                                     .items_center()
                                     .gap(px(4.))
+                                    .child(
+                                        div()
+                                            .id("btn-settings")
+                                            .size(px(28.))
+                                            .rounded_full()
+                                            .flex()
+                                            .items_center()
+                                            .justify_center()
+                                            .text_size(px(12.))
+                                            .text_color(if show_settings { text_1() } else { text_2() })
+                                            .hover(|s| s.bg(fill_hover()).text_color(text_1()).cursor_pointer())
+                                            .cursor(CursorStyle::PointingHand)
+                                            .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _w, cx| { this.toggle_settings(cx); }))
+                                            .child("⚙"),
+                                    )
                                     .child(window_control("minimize", cx, |window, _| {
                                         window.minimize_window()
                                     }))
@@ -598,8 +659,49 @@ impl Render for WarpWidget {
                                     btn
                                 }),
                             )
+                            .when(show_settings, |d| {
+                                let mut panel = glass_panel().p(px(16.)).flex().flex_col().gap(px(10.))
+                                    .child(div().flex().items_center().justify_between()
+                                        .child(div().text_size(px(13.)).text_color(text_1()).child("Settings / Dependencies"))
+                                        .child(div().text_size(px(11.)).text_color(text_3()).child("Checks on app open")));
+                                for dep in dep_status.clone() {
+                                    let ok = dep.ok;
+                                    let name = dep.name.clone();
+                                    let detail = dep.detail.clone();
+                                    let row = div().flex().items_center().justify_between().gap(px(10.))
+                                        .child(div().flex().flex_col().gap(px(2.))
+                                            .child(div().text_size(px(12.)).text_color(text_1()).child(match name.as_str() {
+                                                "warp-cli" => "Unlimited service CLI".to_string(),
+                                                "warp-svc" => "Unlimited service daemon".to_string(),
+                                                "curl" => "curl".to_string(),
+                                                _ => name.clone(),
+                                            }))
+                                            .child(div().text_size(px(11.)).text_color(if ok { text_3() } else { rgba(0xffffffb3) }).child(detail)));
+                                    let row = if ok {
+                                        row.child(div().text_size(px(11.)).text_color(text_2()).child("Installed"))
+                                    } else {
+                                        let mut btn = div().id(gpui::SharedString::from(format!("dep-install-{}", name)))
+                                            .h(px(28.)).px(px(10.)).rounded_full().border_1().border_color(stroke()).bg(fill())
+                                            .flex().items_center().justify_center().text_size(px(11.)).font_weight(FontWeight::MEDIUM).text_color(text_1())
+                                            .hover(|s| s.bg(fill_hover()).cursor_pointer()).cursor(CursorStyle::PointingHand)
+                                            .child("Install");
+                                        if busy {
+                                            btn = btn.opacity(0.4).cursor(CursorStyle::Arrow);
+                                        } else {
+                                            let dep_name = name.clone();
+                                            btn = btn.on_mouse_up(MouseButton::Left, cx.listener(move |this, _, _w, cx| {
+                                                this.install_dependency(dep_name.clone(), cx);
+                                            }));
+                                        }
+                                        row.child(btn)
+                                    };
+                                    panel = panel.child(row);
+                                }
+                                panel = panel.child(div().text_size(px(11.)).text_color(text_3()).child("Missing service components install via Install Unlimited. Missing curl installs separately."));
+                                d.child(panel)
+                            })
                             .child(
-                                // Opencode proxy actions (placeholders / check)
+                                // Opencode proxy actions
                                 div()
                                     .flex()
                                     .flex_col()
