@@ -18,6 +18,32 @@ How it works:
 - **Settings / Dependencies**: checks required dependencies on app open (service CLI/daemon, curl, opencode, ss) and offers install actions where supported
 - **GUI / TUI / CLI** interfaces
 
+## Install (Linux x86_64)
+
+Release `v0.3.0` currently ships the `opencode-unlimited` binary (TUI/CLI). On systems with GUI deps you can also run `opencode-unlimited gui` if built with GUI support.
+
+### Binary (tar.gz)
+
+```bash
+curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.3.0/opencode-unlimited-v0.3.0-linux-x86_64.tar.gz | tar -xz -C /tmp
+sudo install -m 755 /tmp/opencode-unlimited-0.3.0-linux-x86_64/opencode-unlimited /usr/local/bin/opencode-unlimited
+```
+
+### Debian/Ubuntu (.deb)
+
+```bash
+curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.3.0/opencode-unlimited_0.3.0_amd64.deb
+sudo dpkg -i opencode-unlimited_0.3.0_amd64.deb
+```
+
+### AppImage
+
+```bash
+curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.3.0/opencode-unlimited-v0.3.0-x86_64.AppImage
+chmod +x opencode-unlimited-v0.3.0-x86_64.AppImage
+./opencode-unlimited-v0.3.0-x86_64.AppImage
+```
+
 ## Commands
 
 ```bash
