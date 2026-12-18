@@ -235,10 +235,10 @@ pub fn stop_running_process() -> Result<Option<u32>, String> {
 
 
 fn command_exists(name: &str) -> bool {
-    Command::new("which")
-        .arg(name)
-        .output()
-        .map(|o| o.status.success())
+    Command::new("sh")
+        .args(["-lc", &format!("command -v {} >/dev/null 2>&1", name)])
+        .status()
+        .map(|s| s.success())
         .unwrap_or(false)
 }
 pub fn format_seconds(secs: u64) -> String {
@@ -960,7 +960,7 @@ pub struct DependencyStatus {
 #[allow(dead_code)]
 pub fn check_dependencies() -> Vec<DependencyStatus> {
     let mut out = Vec::new();
-    for name in ["warp-cli", "warp-svc", "curl"] {
+    for name in ["warp-cli", "warp-svc", "curl", "opencode", "ss"] {
         let ok = command_exists(name);
         out.push(DependencyStatus {
             name: name.to_string(),
@@ -978,7 +978,7 @@ pub fn missing_dependencies() -> Vec<String> {
 
 #[allow(dead_code)]
 pub fn install_curl() -> Result<String, String> {
-    run_privileged_shell("apt-get update && apt-get install -y curl")?;
+    run_privileged_shell("DEBIAN_FRONTEND=noninteractive apt-get update && apt-get install -y curl")?;
     if command_exists("curl") {
         Ok("curl installed.".to_string())
     } else {

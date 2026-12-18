@@ -15,6 +15,7 @@ How it works:
 - **Check Connection**: verifies Opencode service is using the local proxy (service env + socket check)
 - **Disconnect Opencode**: removes proxy env from Opencode service and starts it normally
 - **Install Unlimited / Enable Unlimited**: installs/enables the Unlimited service and configures local proxy mode
+- **Settings / Dependencies**: checks required dependencies on app open (service CLI/daemon, curl, opencode, ss) and offers install actions where supported
 - **GUI / TUI / CLI** interfaces
 
 ## Commands
