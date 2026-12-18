@@ -949,16 +949,8 @@ systemctl is-active --quiet warp-svc
     // Best effort connect (not fatal if user/network needs manual step).
     let (connect_ok, _connect_msg) = svc_cli_try(&[&["--accept-tos", "connect"], &["connect"]]);
 
-    let cli_ok = Command::new("which")
-        .arg("warp-cli")
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false);
-    let svc_ok = Command::new("which")
-        .arg("warp-svc")
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false);
+    let cli_ok = command_exists("warp-cli");
+    let svc_ok = command_exists("warp-svc");
     let svc_active = Command::new("systemctl")
         .args(["is-active", "warp-svc"])
         .output()
@@ -1063,6 +1055,7 @@ fn ensure_supported_linux_install_env() -> Result<(), String> {
     Ok(())
 }
 
+#[allow(dead_code)]
 pub fn install_curl() -> Result<String, String> {
     ensure_supported_linux_install_env()?;
     run_privileged_shell("DEBIAN_FRONTEND=noninteractive apt-get update && apt-get install -y curl")?;
@@ -1070,5 +1063,73 @@ pub fn install_curl() -> Result<String, String> {
         Ok("curl installed.".to_string())
     } else {
         Err("curl install command completed but curl is still missing".to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_version_nums_handles_prefix_and_suffix() {
+        assert_eq!(parse_version_nums("v1.2.3"), Some((1, 2, 3)));
+        assert_eq!(parse_version_nums("1.2"), Some((1, 2, 0)));
+        assert_eq!(parse_version_nums("1.2.3-beta"), Some((1, 2, 3)));
+    }
+
+    #[test]
+    fn newer_version_compare_works() {
+        assert!(is_newer_version("v1.2.4", "1.2.3"));
+        assert!(!is_newer_version("1.2.3", "1.2.3"));
+        assert!(!is_newer_version("1.2.2", "1.2.3"));
+    }
+
+    #[test]
+    fn select_release_asset_picks_matching_suffix() {
+        let release = ReleaseInfo {
+            tag_name: "v1.0.0".into(),
+            html_url: None,
+            assets: vec![
+                ReleaseAsset { name: "opencode-unlimited-x86_64.AppImage".into(), browser_download_url: "https://example.com/appimage".into() },
+                ReleaseAsset { name: "opencode-unlimited_1.0.0_amd64.deb".into(), browser_download_url: "https://example.com/deb".into() },
+            ],
+        };
+        let asset = select_release_asset(&release, InstallKind::Deb).unwrap();
+        assert!(asset.name.ends_with(".deb"));
+    }
+
+    #[test]
+    fn parse_opencode_pid_accepts_number() {
+        let pid = parse_opencode_pid("{\"pid\":12345}").unwrap();
+        assert_eq!(pid, 12345);
+    }
+
+    #[test]
+    fn has_proxy_env_requires_http_and_https() {
+        let vars = vec!["HTTP_PROXY=http://127.0.0.1:40000".to_string(), "HTTPS_PROXY=http://127.0.0.1:40000".to_string()];
+        assert!(has_proxy_env(&vars, OPENCODE_PROXY));
+        let vars = vec!["HTTP_PROXY=http://127.0.0.1:40000".to_string()];
+        assert!(!has_proxy_env(&vars, OPENCODE_PROXY));
+    }
+
+    #[test]
+    fn count_proxy_sockets_detects_proxy_and_direct() {
+        let ss = "ESTAB 0 0 10.0.0.2:5555 1.1.1.1:443 users:((\"opencode\",pid=99,fd=3))\nESTAB 0 0 10.0.0.2:5556 127.0.0.1:40000 users:((\"opencode\",pid=99,fd=4))\n";
+        let (proxied, direct) = count_proxy_sockets_from_ss(ss, 99);
+        assert_eq!(proxied, 1);
+        assert_eq!(direct, 1);
+    }
+
+    #[test]
+    fn format_report_handles_missing_socket_tool() {
+        let msg = format_opencode_connection_report(&OpencodeConnectionReport {
+            pid: 1,
+            env_ok: true,
+            proxied: 0,
+            direct: 0,
+            socket_check_available: false,
+            socket_check_tool: "none".into(),
+        });
+        assert!(msg.contains("socket check unavailable"));
     }
 }
