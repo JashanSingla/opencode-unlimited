@@ -347,6 +347,11 @@ pub fn format_opencode_connection_report(r: &OpencodeConnectionReport) -> String
         msg.push_str("YES - model egress is going through Unlimited proxy 127.0.0.1:40000");
     } else if r.env_ok && r.direct == 0 {
         msg.push_str("CONFIGURED - service proxy env set, no active proxy connection (send a prompt then check again)");
+    } else if !r.env_ok {
+        msg.push_str(&format!(
+            "NO - service proxy env not set (proxied={} direct={} tool={})",
+            r.proxied, r.direct, r.socket_check_tool
+        ));
     } else {
         msg.push_str(&format!(
             "NO - model egress NOT via Unlimited proxy (env_ok={} proxied={} direct={} tool={})",
@@ -652,7 +657,6 @@ fn install_file_with_privileges(
 
     // Try direct move/copy first.
     if can_write_to(dest) {
-        // On same filesystem rename is best; fallback to copy.
         if std::fs::rename(src, dest).is_err() {
             std::fs::copy(src, dest)
                 .map_err(|e| format!("failed to copy to {}: {e}", dest.display()))?;
@@ -662,32 +666,43 @@ fn install_file_with_privileges(
         return Ok(());
     }
 
-    // Try pkexec install
-    let pkexec = Command::new("pkexec")
-        .args(["install", "-m", mode, &src_s, &dest_s])
-        .status();
-    if let Ok(st) = pkexec {
-        if st.success() {
+    if command_exists("pkexec") {
+        let out = Command::new("pkexec")
+            .args(["install", "-m", mode, &src_s, &dest_s])
+            .output()
+            .map_err(|e| format!("failed to run pkexec: {e}"))?;
+        if out.status.success() {
             return Ok(());
         }
+        let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        let msg = if !stderr.is_empty() { stderr } else { stdout };
+        return Err(format!("privileged install failed (pkexec): {msg}"));
     }
 
-    // Try sudo -n install
-    let sudo = Command::new("sudo")
-        .args(["-n", "install", "-m", mode, &src_s, &dest_s])
-        .status();
-    if let Ok(st) = sudo {
-        if st.success() {
+    if command_exists("sudo") {
+        let out = Command::new("sudo")
+            .args(["-n", "install", "-m", mode, &src_s, &dest_s])
+            .output()
+            .map_err(|e| format!("failed to run sudo: {e}"))?;
+        if out.status.success() {
             return Ok(());
         }
+        let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        let msg = if !stderr.is_empty() { stderr } else { stdout };
+        if msg.to_lowercase().contains("password is required") {
+            return Err(format!(
+                "no permission to write {}. Run manually:\n  sudo install -m {} {} {}",
+                dest.display(), mode, src.display(), dest.display()
+            ));
+        }
+        return Err(format!("privileged install failed (sudo): {msg}"));
     }
 
     Err(format!(
-        "no permission to write {}. Re-run update with sudo, or move the file manually:\n  sudo install -m {} {} {}",
-        dest.display(),
-        mode,
-        src.display(),
-        dest.display()
+        "no permission to write {} and no privilege tool found (pkexec/sudo). Run manually:\n  sudo install -m {} {} {}",
+        dest.display(), mode, src.display(), dest.display()
     ))
 }
 
@@ -1141,5 +1156,18 @@ mod tests {
             socket_check_tool: "none".into(),
         });
         assert!(msg.contains("socket check unavailable"));
+    }
+
+    #[test]
+    fn format_report_reports_env_not_set() {
+        let msg = format_opencode_connection_report(&OpencodeConnectionReport {
+            pid: 2,
+            env_ok: false,
+            proxied: 0,
+            direct: 1,
+            socket_check_available: true,
+            socket_check_tool: "ss".into(),
+        });
+        assert!(msg.contains("proxy env not set"));
     }
 }
