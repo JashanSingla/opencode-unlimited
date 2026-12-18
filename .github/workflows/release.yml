@@ -109,12 +109,12 @@ jobs:
             arch: arm64
             baseline: false
             asset: opencode-unlimited-darwin-arm64.zip
-          - runner: macos-13
+          - runner: macos-15-intel
             target: x86_64-apple-darwin
             arch: x64
             baseline: false
             asset: opencode-unlimited-darwin-x64.zip
-          - runner: macos-13
+          - runner: macos-15-intel
             target: x86_64-apple-darwin
             arch: x64
             baseline: true
@@ -256,7 +256,11 @@ jobs:
           DESK
           cp AppDir/opencode-unlimited.desktop AppDir/usr/share/applications/opencode-unlimited.desktop
           APPIMAGE_ARCH="${{ matrix.arch }}"
-          curl -fsSL -o appimagetool "https://github.com/AppImage/appimagetool/releases/latest/download/appimagetool-${APPIMAGE_ARCH}.AppImage"
+          TOOL_URL="https://github.com/AppImage/appimagetool/releases/latest/download/appimagetool-${APPIMAGE_ARCH}.AppImage"
+          if [ "$APPIMAGE_ARCH" = "arm64" ]; then
+            TOOL_URL="https://github.com/AppImage/appimagetool/releases/latest/download/appimagetool-aarch64.AppImage"
+          fi
+          curl -fsSL -o appimagetool "$TOOL_URL"
           chmod +x appimagetool
           ARCH=${{ matrix.arch }} ./appimagetool --appimage-extract-and-run AppDir dist/${{ matrix.appimage_asset }}
       - uses: actions/upload-artifact@v4
@@ -290,9 +294,14 @@ jobs:
         run: |
           choco install nsis -y
           New-Item -ItemType Directory -Force -Path dist,build | Out-Null
-          Copy-Item target/${{ matrix.target }}/release/opencode-unlimited-desktop.exe build/opencode-unlimited-desktop.exe
-          @"
-          OutFile "dist\${{ matrix.asset }}"
+          $exe = "target/${{ matrix.target }}/release/opencode-unlimited-desktop.exe"
+          if (!(Test-Path $exe)) { Get-ChildItem -Recurse target | Select-Object FullName | Out-Host; throw "Missing built exe: $exe" }
+          Copy-Item $exe build/opencode-unlimited-desktop.exe -Force
+          @'
+          !ifndef OutFile
+          !define OutFile "opencode-unlimited-desktop-setup.exe"
+          !endif
+          OutFile "${OutFile}"
           InstallDir "$LOCALAPPDATA\opencode-unlimited"
           RequestExecutionLevel user
           Page directory
@@ -302,8 +311,10 @@ jobs:
             File "build\opencode-unlimited-desktop.exe"
             CreateShortcut "$DESKTOP\opencode-unlimited.lnk" "$INSTDIR\opencode-unlimited-desktop.exe"
           SectionEnd
-          "@ | Set-Content build/installer.nsi
-          & "C:\Program Files (x86)\NSIS\makensis.exe" build/installer.nsi
+          '@ | Set-Content build/installer.nsi -Encoding ASCII
+          $out = (Resolve-Path dist).Path + "\${{ matrix.asset }}"
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /DOutFile="$out" build/installer.nsi
+          Get-ChildItem dist | Out-Host
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.asset }}
@@ -321,7 +332,7 @@ jobs:
             arch: arm64
             dmg_asset: opencode-unlimited-desktop-mac-arm64.dmg
             zip_asset: opencode-unlimited-desktop-mac-arm64.zip
-          - runner: macos-13
+          - runner: macos-15-intel
             target: x86_64-apple-darwin
             arch: x64
             dmg_asset: opencode-unlimited-desktop-mac-x64.dmg
