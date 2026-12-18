@@ -102,7 +102,7 @@ fn run_loop(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> Result<(),
     let mut last_second = Instant::now();
 
     // Initial status + dependency check
-    spawn_refresh(tx.clone(), app.config.proxy.clone());
+    spawn_status(tx.clone());
 
     loop {
         if last_draw.elapsed() >= tick_rate {
@@ -211,8 +211,7 @@ fn run_loop(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> Result<(),
                         KeyCode::Char('q') | KeyCode::Esc => {
                             app.should_quit = true;
                         }
-                        // 'r' refresh removed
-                        KeyCode::Char('c') => {
+                                            KeyCode::Char('c') => {
                             if !app.is_changing
                                 && !app.is_updating
                                 && !app.is_installing_unlimited
@@ -384,7 +383,7 @@ fn parse_interval(s: &str) -> Option<u64> {
     s.trim().parse::<u64>().ok().filter(|v| *v > 0)
 }
 
-fn spawn_refresh(tx: mpsc::Sender<Msg>, _proxy: String) {
+fn spawn_status(tx: mpsc::Sender<Msg>) {
     thread::spawn(move || {
         let service = core::service_status();
         let _ = tx.send(Msg::Refreshed {
