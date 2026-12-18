@@ -28,7 +28,7 @@ opencode-unlimited
 opencode-unlimited gui
 
 # Reset limit now
-opencode-unlimited change
+opencode-unlimited reset-limit  # alias: change
 
 # Auto reset every 180s (foreground)
 opencode-unlimited auto --interval 180

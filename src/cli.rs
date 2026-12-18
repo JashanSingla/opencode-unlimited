@@ -159,7 +159,7 @@ fn cmd_status() -> Result<(), String> {
     } else {
         "not running".to_string()
     };
-    print_kv("Auto rotate", &auto_status);
+    print_kv("Auto reset", &auto_status);
 
     if let Some(last) = state.last_status {
         print_kv("Last status", &last);
