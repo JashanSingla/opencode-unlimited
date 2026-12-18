@@ -15,13 +15,13 @@ Installs the prebuilt **CLI + TUI** binary (`opencode-unlimited`). Desktop GUI i
 One-line command:
 
 ```bash
-curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.0/opencode-unlimited-linux-x64.tar.gz | tar -xz -C /tmp && sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
+curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-linux-x64.tar.gz | tar -xz -C /tmp && sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
 ```
 
 Multi-line commands:
 
 ```bash
-curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.0/opencode-unlimited-linux-x64.tar.gz -o /tmp/opencode-unlimited.tar.gz
+curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-linux-x64.tar.gz -o /tmp/opencode-unlimited.tar.gz
 tar -xzf /tmp/opencode-unlimited.tar.gz -C /tmp
 sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
 ```
@@ -34,43 +34,343 @@ opencode-unlimited
 
 ## Other install options
 
-### Linux (x86_64) — CLI + TUI
+### Linux — CLI + TUI
 
-**One-line command (`.tar.gz`):**
+#### `opencode-unlimited-linux-x64.tar.gz` (x86_64)
+
+One-line command:
 
 ```bash
-curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.0/opencode-unlimited-linux-x64.tar.gz | tar -xz -C /tmp && sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
+curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-linux-x64.tar.gz | tar -xz -C /tmp && sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
 ```
 
-**Multi-line commands (`.tar.gz`):**
+Multi-line commands:
 
 ```bash
-curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.0/opencode-unlimited-linux-x64.tar.gz -o /tmp/opencode-unlimited.tar.gz
+curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-linux-x64.tar.gz -o /tmp/opencode-unlimited.tar.gz
 tar -xzf /tmp/opencode-unlimited.tar.gz -C /tmp
 sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
 ```
 
-### Linux (x86_64) — Desktop GUI (separate package)
+#### `opencode-unlimited-linux-arm64.tar.gz` (ARM64)
 
-Desktop packages follow the same release naming scheme (AppImage/deb/rpm). Publish/download the desktop asset for your platform when available.
-
-Build from source (desktop binary):
+One-line command:
 
 ```bash
-cargo build --release -p opencode-unlimited-desktop
-./target/release/opencode-unlimited-desktop
+curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-linux-arm64.tar.gz | tar -xz -C /tmp && sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
 ```
 
-### Other platforms / architectures
+Multi-line commands:
 
-Release asset naming (OpenCode-style):
+```bash
+curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-linux-arm64.tar.gz -o /tmp/opencode-unlimited.tar.gz
+tar -xzf /tmp/opencode-unlimited.tar.gz -C /tmp
+sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
+```
 
-- **Linux CLI+TUI:** `opencode-unlimited-linux-arm64.tar.gz`, `opencode-unlimited-linux-x64.tar.gz`, `opencode-unlimited-linux-x64-baseline.tar.gz`
-- **Linux Desktop:** `opencode-unlimited-desktop-linux-arm64.AppImage`, `opencode-unlimited-desktop-linux-x86_64.AppImage`, `opencode-unlimited-desktop-linux-arm64.deb`, `opencode-unlimited-desktop-linux-amd64.deb`, `opencode-unlimited-desktop-linux-aarch64.rpm`, `opencode-unlimited-desktop-linux-x86_64.rpm`
-- **Windows CLI+TUI:** `opencode-unlimited-windows-arm64.zip`, `opencode-unlimited-windows-x64.zip`, `opencode-unlimited-windows-x64-baseline.zip`
-- **Windows Desktop:** `opencode-unlimited-desktop-win-arm64.exe`, `opencode-unlimited-desktop-win-x64.exe`
-- **macOS CLI+TUI:** `opencode-unlimited-darwin-arm64.zip`, `opencode-unlimited-darwin-x64.zip`, `opencode-unlimited-darwin-x64-baseline.zip`
-- **macOS Desktop:** `opencode-unlimited-desktop-mac-arm64.dmg`, `opencode-unlimited-desktop-mac-arm64.zip`, `opencode-unlimited-desktop-mac-x64.dmg`, `opencode-unlimited-desktop-mac-x64.zip`
+#### `opencode-unlimited-linux-x64-baseline.tar.gz` (older x86_64 CPUs)
+
+One-line command:
+
+```bash
+curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-linux-x64-baseline.tar.gz | tar -xz -C /tmp && sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
+```
+
+Multi-line commands:
+
+```bash
+curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-linux-x64-baseline.tar.gz -o /tmp/opencode-unlimited.tar.gz
+tar -xzf /tmp/opencode-unlimited.tar.gz -C /tmp
+sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
+```
+
+### Linux — Desktop GUI (separate package)
+
+#### `opencode-unlimited-desktop-linux-x86_64.AppImage` (x86_64)
+
+One-line command:
+
+```bash
+curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-desktop-linux-x86_64.AppImage && chmod +x opencode-unlimited-desktop-linux-x86_64.AppImage && ./opencode-unlimited-desktop-linux-x86_64.AppImage
+```
+
+Multi-line commands:
+
+```bash
+curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-desktop-linux-x86_64.AppImage
+chmod +x opencode-unlimited-desktop-linux-x86_64.AppImage
+./opencode-unlimited-desktop-linux-x86_64.AppImage
+```
+
+#### `opencode-unlimited-desktop-linux-arm64.AppImage` (ARM64)
+
+One-line command:
+
+```bash
+curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-desktop-linux-arm64.AppImage && chmod +x opencode-unlimited-desktop-linux-arm64.AppImage && ./opencode-unlimited-desktop-linux-arm64.AppImage
+```
+
+Multi-line commands:
+
+```bash
+curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-desktop-linux-arm64.AppImage
+chmod +x opencode-unlimited-desktop-linux-arm64.AppImage
+./opencode-unlimited-desktop-linux-arm64.AppImage
+```
+
+#### `opencode-unlimited-desktop-linux-amd64.deb` (Debian/Ubuntu x86_64)
+
+One-line command:
+
+```bash
+curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-desktop-linux-amd64.deb && sudo dpkg -i opencode-unlimited-desktop-linux-amd64.deb
+```
+
+Multi-line commands:
+
+```bash
+curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-desktop-linux-amd64.deb
+sudo dpkg -i opencode-unlimited-desktop-linux-amd64.deb
+```
+
+#### `opencode-unlimited-desktop-linux-arm64.deb` (Debian/Ubuntu ARM64)
+
+One-line command:
+
+```bash
+curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-desktop-linux-arm64.deb && sudo dpkg -i opencode-unlimited-desktop-linux-arm64.deb
+```
+
+Multi-line commands:
+
+```bash
+curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-desktop-linux-arm64.deb
+sudo dpkg -i opencode-unlimited-desktop-linux-arm64.deb
+```
+
+#### `opencode-unlimited-desktop-linux-x86_64.rpm` (Fedora/RHEL x86_64)
+
+One-line command:
+
+```bash
+curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-desktop-linux-x86_64.rpm && sudo rpm -Uvh opencode-unlimited-desktop-linux-x86_64.rpm
+```
+
+Multi-line commands:
+
+```bash
+curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-desktop-linux-x86_64.rpm
+sudo rpm -Uvh opencode-unlimited-desktop-linux-x86_64.rpm
+```
+
+#### `opencode-unlimited-desktop-linux-aarch64.rpm` (Fedora/RHEL ARM64)
+
+One-line command:
+
+```bash
+curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-desktop-linux-aarch64.rpm && sudo rpm -Uvh opencode-unlimited-desktop-linux-aarch64.rpm
+```
+
+Multi-line commands:
+
+```bash
+curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-desktop-linux-aarch64.rpm
+sudo rpm -Uvh opencode-unlimited-desktop-linux-aarch64.rpm
+```
+
+### Windows — CLI + TUI
+
+#### `opencode-unlimited-windows-x64.zip` (x64)
+
+One-line command (PowerShell):
+
+```powershell
+curl.exe -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-windows-x64.zip -o $env:TEMP\opencode-unlimited.zip; Expand-Archive -Force $env:TEMP\opencode-unlimited.zip $env:LOCALAPPDATA\opencode-unlimited; & "$env:LOCALAPPDATA\opencode-unlimited\opencode-unlimited.exe"
+```
+
+Multi-line commands (PowerShell):
+
+```powershell
+curl.exe -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-windows-x64.zip -o $env:TEMP\opencode-unlimited.zip
+Expand-Archive -Force $env:TEMP\opencode-unlimited.zip $env:LOCALAPPDATA\opencode-unlimited
+& "$env:LOCALAPPDATA\opencode-unlimited\opencode-unlimited.exe"
+```
+
+#### `opencode-unlimited-windows-arm64.zip` (ARM64)
+
+One-line command (PowerShell):
+
+```powershell
+curl.exe -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-windows-arm64.zip -o $env:TEMP\opencode-unlimited.zip; Expand-Archive -Force $env:TEMP\opencode-unlimited.zip $env:LOCALAPPDATA\opencode-unlimited; & "$env:LOCALAPPDATA\opencode-unlimited\opencode-unlimited.exe"
+```
+
+Multi-line commands (PowerShell):
+
+```powershell
+curl.exe -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-windows-arm64.zip -o $env:TEMP\opencode-unlimited.zip
+Expand-Archive -Force $env:TEMP\opencode-unlimited.zip $env:LOCALAPPDATA\opencode-unlimited
+& "$env:LOCALAPPDATA\opencode-unlimited\opencode-unlimited.exe"
+```
+
+#### `opencode-unlimited-windows-x64-baseline.zip` (older x64 CPUs)
+
+One-line command (PowerShell):
+
+```powershell
+curl.exe -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-windows-x64-baseline.zip -o $env:TEMP\opencode-unlimited.zip; Expand-Archive -Force $env:TEMP\opencode-unlimited.zip $env:LOCALAPPDATA\opencode-unlimited; & "$env:LOCALAPPDATA\opencode-unlimited\opencode-unlimited.exe"
+```
+
+Multi-line commands (PowerShell):
+
+```powershell
+curl.exe -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-windows-x64-baseline.zip -o $env:TEMP\opencode-unlimited.zip
+Expand-Archive -Force $env:TEMP\opencode-unlimited.zip $env:LOCALAPPDATA\opencode-unlimited
+& "$env:LOCALAPPDATA\opencode-unlimited\opencode-unlimited.exe"
+```
+
+### Windows — Desktop GUI (separate package)
+
+#### `opencode-unlimited-desktop-win-x64.exe` (x64 installer)
+
+One-line command (PowerShell):
+
+```powershell
+curl.exe -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-desktop-win-x64.exe; .\opencode-unlimited-desktop-win-x64.exe
+```
+
+Multi-line commands (PowerShell):
+
+```powershell
+curl.exe -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-desktop-win-x64.exe
+.\opencode-unlimited-desktop-win-x64.exe
+```
+
+#### `opencode-unlimited-desktop-win-arm64.exe` (ARM64 installer)
+
+One-line command (PowerShell):
+
+```powershell
+curl.exe -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-desktop-win-arm64.exe; .\opencode-unlimited-desktop-win-arm64.exe
+```
+
+Multi-line commands (PowerShell):
+
+```powershell
+curl.exe -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-desktop-win-arm64.exe
+.\opencode-unlimited-desktop-win-arm64.exe
+```
+
+### macOS — CLI + TUI
+
+#### `opencode-unlimited-darwin-arm64.zip` (Apple Silicon)
+
+One-line command:
+
+```bash
+curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-darwin-arm64.zip -o /tmp/opencode-unlimited.zip && unzip -o /tmp/opencode-unlimited.zip -d /tmp && sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
+```
+
+Multi-line commands:
+
+```bash
+curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-darwin-arm64.zip -o /tmp/opencode-unlimited.zip
+unzip -o /tmp/opencode-unlimited.zip -d /tmp
+sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
+```
+
+#### `opencode-unlimited-darwin-x64.zip` (Intel)
+
+One-line command:
+
+```bash
+curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-darwin-x64.zip -o /tmp/opencode-unlimited.zip && unzip -o /tmp/opencode-unlimited.zip -d /tmp && sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
+```
+
+Multi-line commands:
+
+```bash
+curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-darwin-x64.zip -o /tmp/opencode-unlimited.zip
+unzip -o /tmp/opencode-unlimited.zip -d /tmp
+sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
+```
+
+#### `opencode-unlimited-darwin-x64-baseline.zip` (older Intel Macs)
+
+One-line command:
+
+```bash
+curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-darwin-x64-baseline.zip -o /tmp/opencode-unlimited.zip && unzip -o /tmp/opencode-unlimited.zip -d /tmp && sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
+```
+
+Multi-line commands:
+
+```bash
+curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-darwin-x64-baseline.zip -o /tmp/opencode-unlimited.zip
+unzip -o /tmp/opencode-unlimited.zip -d /tmp
+sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
+```
+
+### macOS — Desktop GUI (separate package)
+
+#### `opencode-unlimited-desktop-mac-arm64.dmg` (Apple Silicon)
+
+One-line command:
+
+```bash
+curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-desktop-mac-arm64.dmg && open opencode-unlimited-desktop-mac-arm64.dmg
+```
+
+Multi-line commands:
+
+```bash
+curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-desktop-mac-arm64.dmg
+open opencode-unlimited-desktop-mac-arm64.dmg
+```
+
+#### `opencode-unlimited-desktop-mac-x64.dmg` (Intel)
+
+One-line command:
+
+```bash
+curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-desktop-mac-x64.dmg && open opencode-unlimited-desktop-mac-x64.dmg
+```
+
+Multi-line commands:
+
+```bash
+curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-desktop-mac-x64.dmg
+open opencode-unlimited-desktop-mac-x64.dmg
+```
+
+#### `opencode-unlimited-desktop-mac-arm64.zip` (Apple Silicon app archive)
+
+One-line command:
+
+```bash
+curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-desktop-mac-arm64.zip -o /tmp/opencode-unlimited-desktop.zip && unzip -o /tmp/opencode-unlimited-desktop.zip -d /Applications
+```
+
+Multi-line commands:
+
+```bash
+curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-desktop-mac-arm64.zip -o /tmp/opencode-unlimited-desktop.zip
+unzip -o /tmp/opencode-unlimited-desktop.zip -d /Applications
+```
+
+#### `opencode-unlimited-desktop-mac-x64.zip` (Intel app archive)
+
+One-line command:
+
+```bash
+curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-desktop-mac-x64.zip -o /tmp/opencode-unlimited-desktop.zip && unzip -o /tmp/opencode-unlimited-desktop.zip -d /Applications
+```
+
+Multi-line commands:
+
+```bash
+curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.1/opencode-unlimited-desktop-mac-x64.zip -o /tmp/opencode-unlimited-desktop.zip
+unzip -o /tmp/opencode-unlimited-desktop.zip -d /Applications
+```
 
 ## Install Cloudflare WARP (Unlimited service dependency)
 
