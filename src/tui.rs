@@ -16,13 +16,10 @@ use std::time::{Duration, Instant};
 #[derive(Clone)]
 enum Msg {
     Refreshed {
-        ip: String,
-        warp: String,
+        service: String,
         status: String,
     },
     Rotated {
-        ip: String,
-        warp: String,
         status: String,
     },
     Error(String),
@@ -34,8 +31,7 @@ enum Msg {
 
 struct AppState {
     config: Config,
-    ip: String,
-    warp: String,
+    service: String,
     status: String,
     deps: String,
     message: String,
@@ -58,8 +54,7 @@ impl AppState {
         let interval = config.interval_secs.max(1);
         Self {
             config,
-            ip: "Loading...".to_string(),
-            warp: "Checking...".to_string(),
+            service: "Checking...".to_string(),
             status: "Ready".to_string(),
             deps: format_deps(),
             message: "Keys: c reset | a auto | o connect | k check | d disconnect | u update | e enable | i install | q quit".to_string(),
@@ -120,23 +115,19 @@ fn run_loop(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> Result<(),
         // Drain async messages
         while let Ok(msg) = rx.try_recv() {
             match msg {
-                Msg::Refreshed { ip, warp, status } => {
+                Msg::Refreshed { service, status } => {
                     if !app.is_changing {
                         app.status = status;
                     }
-                    app.ip = ip.clone();
-                    app.warp = warp;
+                    app.service = service;
                     app.deps = format_deps();
-                    // also persist lightweight state
                     let mut st = core::load_state();
-                    st.current_ip = Some(ip);
                     st.last_status = Some(app.status.clone());
                     st.updated_at_unix = Some(core::now_unix());
                     let _ = core::save_state(&st);
                 }
-                Msg::Rotated { ip, warp, status } => {
-                    app.ip = ip.clone();
-                    app.warp = warp;
+                Msg::Rotated { status } => {
+                    app.service = core::service_status();
                     app.status = status.clone();
                     app.is_changing = false;
                     app.message = status.clone();
@@ -149,7 +140,6 @@ fn run_loop(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> Result<(),
                     st.running = app.auto_on;
                     st.interval_secs = Some(app.interval_secs);
                     st.seconds_left = Some(app.seconds_left);
-                    st.current_ip = Some(ip);
                     st.last_status = Some(status);
                     st.updated_at_unix = Some(core::now_unix());
                     let _ = core::save_state(&st);
@@ -178,7 +168,7 @@ fn run_loop(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> Result<(),
                     app.is_opencode_action = false;
                     app.status = "Done".to_string();
                     app.message = msg;
-                    app.warp = core::service_status();
+                    app.service = core::service_status();
                     app.deps = format_deps();
                 }
                 Msg::ActionError(e) => {
@@ -187,7 +177,7 @@ fn run_loop(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> Result<(),
                     app.is_opencode_action = false;
                     app.status = "Action failed".to_string();
                     app.message = e;
-                    app.warp = core::service_status();
+                    app.service = core::service_status();
                     app.deps = format_deps();
                 }
             }
@@ -394,13 +384,11 @@ fn parse_interval(s: &str) -> Option<u64> {
     s.trim().parse::<u64>().ok().filter(|v| *v > 0)
 }
 
-fn spawn_refresh(tx: mpsc::Sender<Msg>, proxy: String) {
+fn spawn_refresh(tx: mpsc::Sender<Msg>, _proxy: String) {
     thread::spawn(move || {
-        let ip = core::fetch_ip(&proxy).unwrap_or_else(|_| "Unavailable".to_string());
-        let warp = core::service_status();
+        let service = core::service_status();
         let _ = tx.send(Msg::Refreshed {
-            ip,
-            warp,
+            service,
             status: "Ready".to_string(),
         });
     });
@@ -551,25 +539,10 @@ fn start_rotation(app: &mut AppState, tx: mpsc::Sender<Msg>, from_auto: bool) {
     app.message = app.status.clone();
 
     let proxy = app.config.proxy.clone();
-    let prev = app.ip.clone();
-    let prev_opt = if prev == "Loading..." || prev == "Unavailable" || prev.is_empty() {
-        None
-    } else {
-        Some(prev)
-    };
-
-    thread::spawn(move || match core::rotate_ip(&proxy, prev_opt.as_deref()) {
-        Ok(new_ip) => {
-            let changed = prev_opt.as_ref().map(|p| p != &new_ip).unwrap_or(true);
-            let status = if changed {
-                "Limit reset (IP rotated)".to_string()
-            } else {
-                "Limit reset attempted (IP unchanged)".to_string()
-            };
+    thread::spawn(move || match core::rotate_ip(&proxy, None) {
+        Ok(_new_ip) => {
             let _ = tx.send(Msg::Rotated {
-                ip: new_ip,
-                warp: core::service_status(),
-                status,
+                status: "Limit reset completed (IP rotated)".to_string(),
             });
         }
         Err(e) => {
@@ -652,7 +625,7 @@ fn ui(f: &mut Frame, app: &mut AppState) {
         ]),
         Line::from(vec![
             Span::styled("Service:      ", Style::default().fg(Color::Gray)),
-            Span::raw(&app.warp),
+            Span::raw(&app.service),
         ]),
         Line::from(vec![
             Span::styled("Status:       ", Style::default().fg(Color::Gray)),
