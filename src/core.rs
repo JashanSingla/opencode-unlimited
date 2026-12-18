@@ -236,7 +236,7 @@ pub fn stop_running_process() -> Result<Option<u32>, String> {
 
 fn command_exists(name: &str) -> bool {
     Command::new("sh")
-        .args(["-lc", &format!("command -v {} >/dev/null 2>&1", name)])
+        .args(["-lc", "command -v \"$1\" >/dev/null 2>&1", "sh", name])
         .status()
         .map(|s| s.success())
         .unwrap_or(false)
