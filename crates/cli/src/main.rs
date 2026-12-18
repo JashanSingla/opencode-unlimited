@@ -52,6 +52,9 @@ pub enum CommandKind {
     ConnectOpencode,
     /// Check whether Opencode service is using local Unlimited proxy
     CheckConnection,
+    /// Show all-time total and current limit token usage tracked locally
+    #[command(name = "token-usage", alias = "tokens")]
+    TokenUsage,
     /// Disconnect Opencode service from local Unlimited proxy
     DisconnectOpencode,
 }
@@ -116,6 +119,7 @@ pub fn run() -> Result<(), String> {
         CommandKind::InstallUnlimited => cmd_install_unlimited(),
         CommandKind::ConnectOpencode => cmd_connect_opencode(),
         CommandKind::CheckConnection => cmd_check_connection(),
+        CommandKind::TokenUsage => cmd_token_usage(),
         CommandKind::DisconnectOpencode => cmd_disconnect_opencode(),
     }
 }
@@ -474,6 +478,58 @@ fn cmd_check_connection() -> Result<(), String> {
     Ok(())
 }
 
+fn cmd_token_usage() -> Result<(), String> {
+    let s = core::token_stats_snapshot();
+    println!("opencode-unlimited - Token Usage");
+    println!("{}", "-".repeat(60));
+    println!();
+    println!("Total ( All time )");
+    println!("{}", core::format_token_count(s.all_time.total));
+    println!(
+        "  Input       {}",
+        core::format_token_count(s.all_time.input)
+    );
+    println!(
+        "  Output      {}",
+        core::format_token_count(s.all_time.output)
+    );
+    println!(
+        "  Reasoning   {}",
+        core::format_token_count(s.all_time.reasoning)
+    );
+    println!(
+        "  Cache read  {}",
+        core::format_token_count(s.all_time.cache_read)
+    );
+    println!(
+        "  Cache write {}",
+        core::format_token_count(s.all_time.cache_write)
+    );
+    println!();
+    println!("Current Limit");
+    println!("{}", core::format_token_count(s.current_limit.total));
+    println!(
+        "  Input       {}",
+        core::format_token_count(s.current_limit.input)
+    );
+    println!(
+        "  Output      {}",
+        core::format_token_count(s.current_limit.output)
+    );
+    println!(
+        "  Reasoning   {}",
+        core::format_token_count(s.current_limit.reasoning)
+    );
+    println!(
+        "  Cache read  {}",
+        core::format_token_count(s.current_limit.cache_read)
+    );
+    println!(
+        "  Cache write {}",
+        core::format_token_count(s.current_limit.cache_write)
+    );
+    Ok(())
+}
 fn main() {
     if let Err(e) = run() {
         eprintln!("opencode-unlimited: {e}");

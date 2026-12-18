@@ -1,7 +1,7 @@
 use gpui::{
-    App, Application, Bounds, Context, CursorStyle, FocusHandle, Focusable,
-    FontWeight, KeyDownEvent, MouseButton, Render, Timer, Window, WindowBackgroundAppearance,
-    WindowBounds, WindowOptions, div, prelude::*, px, relative, rgba, size,
+    App, Application, Bounds, Context, CursorStyle, FocusHandle, Focusable, FontWeight,
+    KeyDownEvent, MouseButton, Render, Timer, Window, WindowBackgroundAppearance, WindowBounds,
+    WindowOptions, div, prelude::*, px, relative, rgba, size,
 };
 use std::time::Duration;
 
@@ -42,6 +42,7 @@ struct WarpWidget {
     is_enabling_unlimited: bool,
     is_opencode_action: bool,
     is_installing_dep: bool,
+    token_stats: core::TokenStats,
     show_settings: bool,
     dep_status: Vec<core::DependencyStatus>,
     input_focused: bool,
@@ -53,13 +54,16 @@ impl WarpWidget {
         let focus_handle = cx.focus_handle();
         let config = core::load_config();
 
-        // 1s tick for countdown
+        core::start_token_tracker();
+
+        // 1s tick for countdown + token stats refresh
         cx.spawn(async move |this, cx: &mut gpui::AsyncApp| {
             loop {
                 Timer::after(Duration::from_secs(1)).await;
                 let ok = this
                     .update(cx, |this, cx| {
                         this.tick(cx);
+                        this.token_stats = core::token_stats_snapshot();
                         cx.notify();
                     })
                     .is_ok();
@@ -89,6 +93,7 @@ impl WarpWidget {
             is_enabling_unlimited: false,
             is_opencode_action: false,
             is_installing_dep: false,
+            token_stats: core::TokenStats::default(),
             show_settings: false,
             dep_status,
             input_focused: false,
@@ -275,7 +280,9 @@ impl WarpWidget {
         self.status = "Checking Opencode proxy connection...".to_string();
         cx.notify();
         cx.spawn(async move |this, cx: &mut gpui::AsyncApp| {
-            let result = cx.background_spawn(async move { core::check_opencode_connection() }).await;
+            let result = cx
+                .background_spawn(async move { core::check_opencode_connection() })
+                .await;
             let _ = this.update(cx, |this, cx| {
                 this.is_opencode_action = false;
                 match result {
@@ -284,7 +291,8 @@ impl WarpWidget {
                 }
                 cx.notify();
             });
-        }).detach();
+        })
+        .detach();
     }
 
     fn check_for_updates(&mut self, cx: &mut Context<Self>) {
@@ -586,6 +594,8 @@ impl Render for WarpWidget {
         } else {
             "Check for update"
         };
+        let token_stats = self.token_stats.clone();
+        let fmt = core::format_token_count;
 
         div()
             .id("root")
@@ -814,6 +824,54 @@ impl Render for WarpWidget {
                                         }
                                         btn
                                     }),
+                            )
+                            .child(
+                                // Token Ledger: all-time total + current-limit bucket, tracked internally per IP
+                                glass_panel()
+                                    .p(px(16.))
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(10.))
+                                    .child(
+                                        div()
+                                            .text_size(px(13.))
+                                            .text_color(text_1())
+                                            .child("Token Ledger"),
+                                    )
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .gap(px(18.))
+                                            .flex_wrap()
+                                            .child(
+                                                div()
+                                                    .flex()
+                                                    .flex_col()
+                                                    .gap(px(4.))
+                                                    .min_w(px(180.))
+                                                    .child(div().text_size(px(11.)).text_color(text_2()).child("Total ( All time )"))
+                                                    .child(div().text_size(px(18.)).font_weight(FontWeight::MEDIUM).text_color(text_1()).child(fmt(token_stats.all_time.total)))
+                                                    .child(div().text_size(px(11.)).text_color(text_3()).child(format!("Input {}", fmt(token_stats.all_time.input))))
+                                                    .child(div().text_size(px(11.)).text_color(text_3()).child(format!("Output {}", fmt(token_stats.all_time.output))))
+                                                    .child(div().text_size(px(11.)).text_color(text_3()).child(format!("Reasoning {}", fmt(token_stats.all_time.reasoning))))
+                                                    .child(div().text_size(px(11.)).text_color(text_3()).child(format!("Cache read {}", fmt(token_stats.all_time.cache_read))))
+                                                    .child(div().text_size(px(11.)).text_color(text_3()).child(format!("Cache write {}", fmt(token_stats.all_time.cache_write)))),
+                                            )
+                                            .child(
+                                                div()
+                                                    .flex()
+                                                    .flex_col()
+                                                    .gap(px(4.))
+                                                    .min_w(px(180.))
+                                                    .child(div().text_size(px(11.)).text_color(text_2()).child("Current Limit"))
+                                                    .child(div().text_size(px(18.)).font_weight(FontWeight::MEDIUM).text_color(text_1()).child(fmt(token_stats.current_limit.total)))
+                                                    .child(div().text_size(px(11.)).text_color(text_3()).child(format!("Input {}", fmt(token_stats.current_limit.input))))
+                                                    .child(div().text_size(px(11.)).text_color(text_3()).child(format!("Output {}", fmt(token_stats.current_limit.output))))
+                                                    .child(div().text_size(px(11.)).text_color(text_3()).child(format!("Reasoning {}", fmt(token_stats.current_limit.reasoning))))
+                                                    .child(div().text_size(px(11.)).text_color(text_3()).child(format!("Cache read {}", fmt(token_stats.current_limit.cache_read))))
+                                                    .child(div().text_size(px(11.)).text_color(text_3()).child(format!("Cache write {}", fmt(token_stats.current_limit.cache_write)))),
+                                            ),
+                                    ),
                             )
                             .child(
                                 // Auto reset limit / interval panel

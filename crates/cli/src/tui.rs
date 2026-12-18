@@ -39,6 +39,7 @@ struct AppState {
     is_installing_unlimited: bool,
     is_enabling_unlimited: bool,
     is_opencode_action: bool,
+    token_stats: core::TokenStats,
     should_quit: bool,
     help_area: Rect,
 }
@@ -62,6 +63,7 @@ impl AppState {
             is_installing_unlimited: false,
             is_enabling_unlimited: false,
             is_opencode_action: false,
+            token_stats: core::TokenStats::default(),
             should_quit: false,
             help_area: Rect::default(),
         }
@@ -98,6 +100,7 @@ fn run_loop(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> Result<(),
 
     // Initial status + dependency check
     spawn_status(tx.clone());
+    core::start_token_tracker();
 
     loop {
         if last_draw.elapsed() >= tick_rate {
@@ -181,6 +184,7 @@ fn run_loop(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> Result<(),
         // 1-second countdown tick
         if last_second.elapsed() >= Duration::from_secs(1) {
             last_second = Instant::now();
+            app.token_stats = core::token_stats_snapshot();
             if app.auto_on
                 && !app.is_changing
                 && !app.is_updating
@@ -585,6 +589,7 @@ fn ui(f: &mut Frame, app: &mut AppState) {
         .constraints([
             Constraint::Length(3),
             Constraint::Length(5),
+            Constraint::Length(9),
             Constraint::Length(5),
             Constraint::Length(5),
             Constraint::Min(3),
@@ -638,6 +643,62 @@ fn ui(f: &mut Frame, app: &mut AppState) {
     .block(Block::default().borders(Borders::ALL).title(" Status "));
     f.render_widget(info, chunks[1]);
 
+    let ts = &app.token_stats;
+    let token_panel = Paragraph::new(vec![
+        Line::from(vec![
+            Span::styled("Total ( All time ): ", Style::default().fg(Color::Gray)),
+            Span::styled(
+                core::format_token_count(ts.all_time.total),
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            ),
+        ]),
+        Line::from(vec![
+            Span::raw("  Input "),
+            Span::raw(core::format_token_count(ts.all_time.input)),
+            Span::raw("   Output "),
+            Span::raw(core::format_token_count(ts.all_time.output)),
+            Span::raw("   Reasoning "),
+            Span::raw(core::format_token_count(ts.all_time.reasoning)),
+        ]),
+        Line::from(vec![
+            Span::raw("  Cache read "),
+            Span::raw(core::format_token_count(ts.all_time.cache_read)),
+            Span::raw("   Cache write "),
+            Span::raw(core::format_token_count(ts.all_time.cache_write)),
+        ]),
+        Line::from(vec![
+            Span::styled("Current Limit: ", Style::default().fg(Color::Gray)),
+            Span::styled(
+                core::format_token_count(ts.current_limit.total),
+                Style::default()
+                    .fg(Color::Magenta)
+                    .add_modifier(Modifier::BOLD),
+            ),
+        ]),
+        Line::from(vec![
+            Span::raw("  Input "),
+            Span::raw(core::format_token_count(ts.current_limit.input)),
+            Span::raw("   Output "),
+            Span::raw(core::format_token_count(ts.current_limit.output)),
+            Span::raw("   Reasoning "),
+            Span::raw(core::format_token_count(ts.current_limit.reasoning)),
+        ]),
+        Line::from(vec![
+            Span::raw("  Cache read "),
+            Span::raw(core::format_token_count(ts.current_limit.cache_read)),
+            Span::raw("   Cache write "),
+            Span::raw(core::format_token_count(ts.current_limit.cache_write)),
+        ]),
+    ])
+    .block(
+        Block::default()
+            .borders(Borders::ALL)
+            .title(" Token Ledger "),
+    );
+    f.render_widget(token_panel, chunks[2]);
+
     let auto_label = if app.auto_on { "ON" } else { "OFF" };
     let auto_color = if app.auto_on {
         Color::Green
@@ -690,7 +751,7 @@ fn ui(f: &mut Frame, app: &mut AppState) {
             .borders(Borders::ALL)
             .title(" Auto Reset Limit "),
     );
-    f.render_widget(controls, chunks[2]);
+    f.render_widget(controls, chunks[3]);
 
     let progress = if app.auto_on && app.interval_secs > 0 {
         let done = app.interval_secs.saturating_sub(app.seconds_left);
@@ -715,7 +776,7 @@ fn ui(f: &mut Frame, app: &mut AppState) {
         } else {
             "auto reset off".to_string()
         });
-    f.render_widget(gauge, chunks[3]);
+    f.render_widget(gauge, chunks[4]);
 
     let help = Paragraph::new(vec![
         Line::from("c  Reset limit now"),
@@ -740,6 +801,6 @@ fn ui(f: &mut Frame, app: &mut AppState) {
             .borders(Borders::ALL)
             .title(" Controls (hover a line for details) "),
     );
-    app.help_area = chunks[4];
-    f.render_widget(help, chunks[4]);
+    app.help_area = chunks[5];
+    f.render_widget(help, chunks[5]);
 }

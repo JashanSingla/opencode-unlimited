@@ -1,4 +1,4 @@
-use crate::config::{MAX_ATTEMPTS, TRACE_URL};
+use crate::config::{MAX_ATTEMPTS, TRACE_URL, load_state, now_unix, save_state};
 use crate::platform::{command_exists, run_privileged_shell};
 #[allow(unused_imports)]
 use std::ffi::{OsStr, OsString};
@@ -70,6 +70,7 @@ pub fn rotate_ip(proxy: &str, previous_ip: Option<&str>) -> Result<String, Strin
                     None => true,
                 };
                 if changed {
+                    remember_ip(&current);
                     return Ok(current);
                 }
                 last_seen = Some(current);
@@ -78,11 +79,24 @@ pub fn rotate_ip(proxy: &str, previous_ip: Option<&str>) -> Result<String, Strin
         }
     }
     match last_seen {
-        Some(ip) => Ok(ip),
+        Some(ip) => {
+            remember_ip(&ip);
+            Ok(ip)
+        }
         None => {
-            fetch_ip(proxy).map_err(|e| format!("failed to fetch IP after rotation attempts: {e}"))
+            let ip = fetch_ip(proxy)
+                .map_err(|e| format!("failed to fetch IP after rotation attempts: {e}"))?;
+            remember_ip(&ip);
+            Ok(ip)
         }
     }
+}
+
+fn remember_ip(ip: &str) {
+    let mut state = load_state();
+    state.current_ip = Some(ip.to_string());
+    state.updated_at_unix = Some(now_unix());
+    let _ = save_state(&state);
 }
 
 fn warp_cli_program() -> std::ffi::OsString {

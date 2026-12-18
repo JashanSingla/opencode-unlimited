@@ -1,6 +1,7 @@
 pub mod config;
 pub mod opencode;
 pub mod platform;
+pub mod tokens;
 pub mod update;
 pub mod warp;
 
@@ -15,6 +16,11 @@ pub use platform::{is_pid_running, stop_running_process};
 pub use update::{
     AppComponent, current_version, detect_component, detect_install_kind, fetch_latest_release,
     is_newer_version, normalize_version, perform_update,
+};
+
+pub use tokens::{
+    TokenCounts, TokenStats, format_token_count, parse_sse_usage, start_token_tracker,
+    token_stats_snapshot, token_usage_path,
 };
 #[allow(unused_imports)]
 pub use update::{InstallKind, ReleaseAsset, ReleaseInfo, select_release_asset};

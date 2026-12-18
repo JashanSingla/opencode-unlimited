@@ -434,6 +434,9 @@ opencode-unlimited connect-opencode
 opencode-unlimited check-connection
 opencode-unlimited disconnect-opencode
 
+# Token Ledger (all-time + current limit token usage)
+opencode-unlimited token-usage  # alias: tokens
+
 # Install / enable Unlimited (Cloudflare WARP) service + proxy setup
 opencode-unlimited install-unlimited
 opencode-unlimited enable-unlimited
@@ -463,4 +466,7 @@ opencode-unlimited desktop   # alias: gui
 - Proxy endpoint: `http://127.0.0.1:40000`
 - CLI/TUI and Desktop are separate packages/binaries (OpenCode-style split)
 - `install-unlimited` may prompt for admin privileges (sudo/pkexec on Linux, macOS admin prompt, Administrator PowerShell on Windows)
-- `opencode` CLI must be installed for Connect/Check/Disconnect features
+- `opencode` CLI must be installed for Connect/Check/Disconnect and live Token Ledger tracking
+- Token Ledger watches the local OpenCode event stream (`/api/event`) and computes token deltas from cumulative session usage. Each delta is attributed internally to the current egress IP so the current-limit bucket resets when the IP changes; only `Total ( All time )` and `Current Limit` are shown. It never asks OpenCode or a server for token totals.
+- Historical all-time totals are seeded from the local OpenCode SQLite DB on first run. The ledger is stored in `token-usage.json` beside `config.json`.
+- Desktop: the **Token Ledger** panel sits between proxy actions and Auto reset limit. TUI: the **Token Ledger** panel sits below Status.
