@@ -1,7 +1,7 @@
 use gpui::{
     App, Application, Bounds, Context, CursorStyle, FocusHandle, Focusable, FontWeight,
-    KeyDownEvent, MouseButton, Render, Timer, Window, WindowBackgroundAppearance, WindowBounds,
-    WindowOptions, div, prelude::*, px, relative, rgba, size,
+    KeyDownEvent, MouseButton, Render, Timer, TitlebarOptions, Window, WindowBackgroundAppearance,
+    WindowBounds, WindowDecorations, WindowOptions, div, prelude::*, px, relative, rgba, size,
 };
 use std::time::Duration;
 
@@ -698,7 +698,8 @@ impl Render for WarpWidget {
                             .id("main")
                             .flex_1()
                             .min_h(px(0.))
-                            .overflow_y_scroll()
+                            .min_w(px(0.))
+                            .overflow_scroll()
                             .p(px(20.))
                             .flex()
                             .flex_col()
@@ -1245,14 +1246,31 @@ impl Render for WarpWidget {
 
 pub fn run() {
     Application::new().run(|cx: &mut App| {
-        let bounds = Bounds::centered(None, size(px(380.), px(500.)), cx);
+        // Keep the existing default width. Size height to the available display so the
+        // full feature set fits without scrolling at launch, while staying on-screen.
+        let display = cx
+            .primary_display()
+            .or_else(|| cx.displays().into_iter().next());
+        let (default_w, default_h) = if let Some(display) = display {
+            let visible = display.bounds().size;
+            let available_h = (f32::from(visible.height) - 72.0).max(560.0);
+            (380.0_f32, available_h)
+        } else {
+            (380.0_f32, 860.0_f32)
+        };
+        let bounds = Bounds::centered(None, size(px(default_w), px(default_h)), cx);
         cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
-                titlebar: None,
+                titlebar: Some(TitlebarOptions {
+                    title: None,
+                    appears_transparent: true,
+                    traffic_light_position: None,
+                }),
                 window_min_size: Some(size(px(320.), px(420.))),
                 is_resizable: true,
-                window_background: WindowBackgroundAppearance::Blurred,
+                window_background: WindowBackgroundAppearance::Transparent,
+                window_decorations: Some(WindowDecorations::Client),
                 app_id: Some("opencode-unlimited".to_string()),
                 ..Default::default()
             },
