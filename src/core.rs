@@ -143,6 +143,10 @@ pub fn service_status() -> String {
 }
 
 pub fn rotate_ip(proxy: &str, previous_ip: Option<&str>) -> Result<String, String> {
+    if !command_exists("warp-cli") {
+        return Err("Unlimited service CLI not found. Install Unlimited first.".to_string());
+    }
+
     let mut last_seen: Option<String> = None;
 
     for _attempt in 1..=MAX_ATTEMPTS {
@@ -831,6 +835,7 @@ fn run_privileged_shell(script: &str) -> Result<String, String> {
 }
 
 pub fn enable_unlimited_service() -> Result<String, String> {
+    ensure_systemd_available()?;
     run_privileged_shell("systemctl enable --now warp-svc")?;
     // Verify
     let status = Command::new("systemctl")
@@ -890,6 +895,7 @@ fn svc_cli_try(args_list: &[&[&str]]) -> (bool, String) {
 
 pub fn install_unlimited() -> Result<String, String> {
     ensure_supported_linux_install_env()?;
+    ensure_systemd_available()?;
     // Privileged install script (runs as root via pkexec/sudo).
     let script = r#"
 set -Eeuo pipefail
@@ -1049,6 +1055,10 @@ fn ensure_supported_linux_install_env() -> Result<(), String> {
     if !command_exists("apt-get") || !command_exists("dpkg") {
         return Err("Automatic install currently supports Debian/Ubuntu systems (apt-get + dpkg required).".to_string());
     }
+    Ok(())
+}
+
+fn ensure_systemd_available() -> Result<(), String> {
     if !command_exists("systemctl") {
         return Err("systemctl is required to manage the Unlimited service.".to_string());
     }

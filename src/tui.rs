@@ -421,7 +421,7 @@ fn start_enable_unlimited_action(app: &mut AppState, tx: mpsc::Sender<Msg>) {
     }
     app.is_enabling_unlimited = true;
     app.status = "Enabling Unlimited...".to_string();
-    app.message = "Running: systemctl enable --now warp-svc".to_string();
+    app.message = "Enabling Unlimited service (admin prompt may appear)...".to_string();
     thread::spawn(move || match core::enable_unlimited_service() {
         Ok(msg) => {
             let _ = tx.send(Msg::ActionDone(msg));
