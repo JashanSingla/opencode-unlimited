@@ -104,7 +104,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-14
+          - runner: macos-15
             target: aarch64-apple-darwin
             arch: arm64
             baseline: false
@@ -327,7 +327,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-14
+          - runner: macos-15
             target: aarch64-apple-darwin
             arch: arm64
             dmg_asset: opencode-unlimited-desktop-mac-arm64.dmg
