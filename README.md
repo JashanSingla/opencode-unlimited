@@ -20,7 +20,7 @@ How it works:
 
 ## Install (Linux x86_64)
 
-Release `v0.3.0` currently ships the `opencode-unlimited` binary (TUI/CLI). On systems with GUI deps you can also run `opencode-unlimited gui` if built with GUI support.
+Release `v0.3.0` currently ships the `opencode-unlimited` Linux x86_64 binary (TUI/CLI). GUI packaging is pending due a local build-toolchain dependency issue (`xattr`/`libc`) encountered during release packaging.
 
 ### Binary (tar.gz)
 
