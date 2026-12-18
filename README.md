@@ -1,24 +1,37 @@
-# opencode-unlimited
+<div align="center">
 
-![opencode-unlimited Desktop GUI](docs/app-screenshot.png)
+<h1>opencode-unlimited</h1>
 
-Reset OpenCode usage limits by rotating your egress IP through a local Unlimited proxy (Cloudflare WARP).
+<img src="docs/app-screenshot.png" alt="opencode-unlimited Desktop GUI" width="622">
 
-This project follows an OpenCode-style package split:
+<p>Reset OpenCode usage limits by rotating your egress IP through a local Unlimited proxy (Cloudflare WARP).</p>
 
-- **`opencode-unlimited`** = CLI + TUI (one terminal binary)
-- **`opencode-unlimited-desktop`** = Desktop GUI (separate app/package)
-- **`opencode-unlimited-core`** = shared Rust core
+<p>This project follows an OpenCode-style package split:</p>
 
-## Installation
+<p>
+  <code>opencode-unlimited</code> = CLI + TUI (one terminal binary)<br>
+  <code>opencode-unlimited-desktop</code> = Desktop GUI (separate app/package)<br>
+  <code>opencode-unlimited-core</code> = shared Rust core
+</p>
 
-Choose your OS:
+<h2>Installation</h2>
 
-- [Windows](INSTALL-WINDOWS.md)
-- [macOS](INSTALL-MACOS.md)
-- [Linux](INSTALL-LINUX.md)
+<p>Choose your OS:</p>
 
-Each guide has one-line and multi-line commands for both the CLI + TUI binary and the Desktop GUI app. Latest release: [v0.4.9](https://github.com/JashanSingla/opencode-unlimited/releases/tag/v0.4.9).
+<table align="center">
+  <tr>
+    <td align="center"><a href="INSTALL-WINDOWS.md">Windows</a></td>
+    <td align="center"><a href="INSTALL-MACOS.md">macOS</a></td>
+    <td align="center"><a href="INSTALL-LINUX.md">Linux</a></td>
+  </tr>
+</table>
+
+<p>
+  Each guide has one-line and multi-line commands for both the CLI + TUI binary and the Desktop GUI app.<br>
+  Latest release: <a href="https://github.com/JashanSingla/opencode-unlimited/releases/tag/v0.4.9">v0.4.9</a>
+</p>
+
+</div>
 
 ## How to use
 
