@@ -119,6 +119,10 @@ pub(crate) fn opencode_exists() -> bool {
     command_exists("opencode")
 }
 
+pub(crate) fn opencode_program_display() -> String {
+    opencode_program().to_string_lossy().to_string()
+}
+
 fn run_cmd(program: &OsString, args: &[&str]) -> Result<String, String> {
     let display = program.to_string_lossy().to_string();
     let mut cmd = Command::new(program);
@@ -157,7 +161,7 @@ fn run_opencode(args: &[&str]) -> Result<String, String> {
     run_cmd(&opencode_program(), args)
 }
 
-fn is_unknown_subcommand(msg: &str) -> bool {
+pub(crate) fn is_unknown_subcommand(msg: &str) -> bool {
     let m = msg.to_lowercase();
     m.contains("unrecognized subcommand")
         || m.contains("unknown subcommand")
@@ -215,17 +219,22 @@ pub fn connect_opencode_proxy() -> Result<String, String> {
     // Try known command shapes across OpenCode versions.
     set_service_env("HTTP_PROXY", proxy).map_err(|e| {
         format!(
-            "failed to set OpenCode service HTTP_PROXY (shared CLI/Desktop service): {e}. Make sure `opencode` is on PATH and `opencode service set env HTTP_PROXY <url>` works."
+            "failed to set OpenCode service HTTP_PROXY (shared CLI/Desktop service) using '{}': {e}. Make sure `opencode` is on PATH and `opencode service set env HTTP_PROXY <url>` works.",
+            opencode_program_display()
         )
     })?;
     set_service_env("HTTPS_PROXY", proxy).map_err(|e| {
         format!(
-            "failed to set OpenCode service HTTPS_PROXY (shared CLI/Desktop service): {e}. Make sure `opencode` is on PATH and `opencode service set env HTTPS_PROXY <url>` works."
+            "failed to set OpenCode service HTTPS_PROXY (shared CLI/Desktop service) using '{}': {e}. Make sure `opencode` is on PATH and `opencode service set env HTTPS_PROXY <url>` works.",
+            opencode_program_display()
         )
     })?;
     // Best-effort restart/start so new env is picked up.
     let _ = start_service();
-    Ok("OpenCode (CLI/Desktop) connected to opencode unlimited".to_string())
+    Ok(format!(
+        "OpenCode (CLI/Desktop) connected to opencode unlimited (using '{}')",
+        opencode_program_display()
+    ))
 }
 
 pub fn disconnect_opencode_proxy() -> Result<String, String> {
@@ -237,7 +246,10 @@ pub fn disconnect_opencode_proxy() -> Result<String, String> {
     let _ = unset_service_env("HTTP_PROXY");
     let _ = unset_service_env("HTTPS_PROXY");
     let _ = start_service();
-    Ok("OpenCode (CLI/Desktop) disconnected from opencode unlimited".to_string())
+    Ok(format!(
+        "OpenCode (CLI/Desktop) disconnected from opencode unlimited (using '{}')",
+        opencode_program_display()
+    ))
 }
 
 pub fn parse_opencode_pid(info_json: &str) -> Result<u64, String> {
@@ -531,8 +543,12 @@ pub fn check_opencode_connection() -> Result<String, String> {
         return Ok("Connect Opencode To Opencode Unlimited".to_string());
     }
 
-    let info = run_opencode(&["api", "get", "/api/info"])
-        .map_err(|e| format!("opencode service not reachable: {e}"))?;
+    let info = run_opencode(&["api", "get", "/api/info"]).map_err(|e| {
+        format!(
+            "opencode service not reachable (using '{}'): {e}",
+            opencode_program_display()
+        )
+    })?;
     let pid = parse_opencode_pid(&info)?;
     let vars = read_pid_environ(pid)?;
     let env_ok = has_proxy_env(&vars, OPENCODE_PROXY);

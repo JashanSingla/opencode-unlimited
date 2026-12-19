@@ -32,7 +32,8 @@ pub fn fetch_ip(proxy: &str) -> Result<String, String> {
 }
 
 pub fn service_status() -> String {
-    let output = Command::new(warp_cli_program()).args(["status"]).output();
+    let program = warp_cli_program();
+    let output = Command::new(&program).args(["status"]).output();
     match output {
         Ok(out) => {
             let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
@@ -50,7 +51,10 @@ pub fn service_status() -> String {
             }
             "unknown".to_string()
         }
-        Err(e) => format!("Unlimited service CLI unavailable: {e}"),
+        Err(e) => format!(
+            "Unlimited service CLI unavailable (using '{}'): {e}",
+            program.to_string_lossy()
+        ),
     }
 }
 
@@ -249,13 +253,7 @@ fn run_user_cmd_with_input(
 }
 
 fn is_unknown_subcommand(msg: &str) -> bool {
-    let m = msg.to_lowercase();
-    m.contains("unrecognized subcommand")
-        || m.contains("unknown subcommand")
-        || m.contains("unknown command")
-        || m.contains("unrecognized command")
-        || m.contains("no such subcommand")
-        || m.contains("unexpected argument")
+    crate::opencode::is_unknown_subcommand(msg)
 }
 
 fn svc_cli_try(args_list: &[&[&str]]) -> (bool, String) {
@@ -341,6 +339,40 @@ fn registration_already_ok(msg: &str) -> bool {
         || (m.contains("registered")
             && !m.contains("not registered")
             && !m.contains("unregistered"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{is_unknown_subcommand, registration_already_ok, registration_needs_reset};
+
+    #[test]
+    fn unknown_subcommand_detects_legacy_register_error() {
+        assert!(is_unknown_subcommand(
+            "error: unrecognized subcommand 'register'"
+        ));
+        assert!(is_unknown_subcommand("unknown command: foo"));
+        assert!(!is_unknown_subcommand("permission denied"));
+    }
+
+    #[test]
+    fn registration_needs_reset_only_for_stale_states() {
+        assert!(registration_needs_reset("Missing registration"));
+        assert!(registration_needs_reset(
+            "Please delete existing registration"
+        ));
+        assert!(!registration_needs_reset("already registered"));
+        assert!(!registration_needs_reset(
+            "error: unrecognized subcommand 'register'"
+        ));
+    }
+
+    #[test]
+    fn registration_already_ok_detects_registered_states() {
+        assert!(registration_already_ok("This device is already registered"));
+        assert!(registration_already_ok("existing registration"));
+        assert!(!registration_already_ok("not registered"));
+        assert!(!registration_already_ok("missing registration"));
+    }
 }
 
 fn warp_status_looks_ready() -> bool {
@@ -609,6 +641,10 @@ fn post_enable_setup() -> String {
 }
 
 pub fn enable_unlimited_service() -> Result<String, String> {
+    enable_unlimited_service_inner(false)
+}
+
+pub(crate) fn enable_unlimited_service_inner(fresh_install: bool) -> Result<String, String> {
     #[cfg(target_os = "linux")]
     {
         ensure_systemd_available()?;
@@ -626,9 +662,12 @@ pub fn enable_unlimited_service() -> Result<String, String> {
             disable_warp_taskbar_autostart();
             let config_msg = configure_unlimited_proxy()?;
             let setup_msg = post_enable_setup();
-            return Ok(format!(
-                "Unlimited service already active (manual/system). {config_msg} {setup_msg}"
-            ));
+            let prefix = if fresh_install {
+                "Unlimited service installed and active."
+            } else {
+                "Unlimited service already active (manual/system)."
+            };
+            return Ok(format!("{prefix} {config_msg} {setup_msg}"));
         }
 
         run_privileged_shell("systemctl enable --now warp-svc")?;
@@ -640,10 +679,19 @@ pub fn enable_unlimited_service() -> Result<String, String> {
             .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
             .unwrap_or_default();
         let service_msg = if active == "active" {
-            "Unlimited service enabled (active).".to_string()
+            if fresh_install {
+                "Unlimited service installed and enabled (active).".to_string()
+            } else {
+                "Unlimited service enabled (active).".to_string()
+            }
         } else {
             format!(
-                "Unlimited service enable command completed (service: {}).",
+                "Unlimited service {} command completed (service: {}).",
+                if fresh_install {
+                    "install/enable"
+                } else {
+                    "enable"
+                },
                 if active.is_empty() {
                     "unknown"
                 } else {
@@ -663,9 +711,12 @@ pub fn enable_unlimited_service() -> Result<String, String> {
         disable_warp_taskbar_autostart();
         let config_msg = configure_unlimited_proxy()?;
         let setup_msg = post_enable_setup();
-        return Ok(format!(
-            "Unlimited service enabled/started (macOS). {config_msg} {setup_msg}"
-        ));
+        let prefix = if fresh_install {
+            "Unlimited service installed and started (macOS)."
+        } else {
+            "Unlimited service enabled/started (macOS)."
+        };
+        return Ok(format!("{prefix} {config_msg} {setup_msg}"));
     }
     #[cfg(windows)]
     {
@@ -675,9 +726,12 @@ pub fn enable_unlimited_service() -> Result<String, String> {
         disable_warp_taskbar_autostart();
         let config_msg = configure_unlimited_proxy()?;
         let setup_msg = post_enable_setup();
-        return Ok(format!(
-            "Enable/start command sent for Cloudflare WARP service (Windows). {config_msg} {setup_msg}"
-        ));
+        let prefix = if fresh_install {
+            "Unlimited installed; start command sent for Cloudflare WARP service (Windows)."
+        } else {
+            "Enable/start command sent for Cloudflare WARP service (Windows)."
+        };
+        return Ok(format!("{prefix} {config_msg} {setup_msg}"));
     }
     #[allow(unreachable_code)]
     Err("Unsupported platform".to_string())
@@ -726,7 +780,7 @@ pkill -x warp-taskbar >/dev/null 2>&1 || true
         run_privileged_shell(script)?;
         // Step 1 done (install). Now run the same 2/3/4 flow as Enable Unlimited:
         // enable/configure, connect opencode, reset limit once.
-        let enabled = enable_unlimited_service()?;
+        let enabled = enable_unlimited_service_inner(true)?;
         return Ok(format!("Installation done. {enabled}"));
     }
     #[cfg(target_os = "macos")]
@@ -741,7 +795,7 @@ launchctl kickstart -k system/com.cloudflare.1dot1dot1dot1.macos 2>/dev/null || 
 "#;
         run_privileged_shell(script)?;
         // Step 1 done (install). Now run the same 2/3/4 flow as Enable Unlimited.
-        let enabled = enable_unlimited_service()?;
+        let enabled = enable_unlimited_service_inner(true)?;
         return Ok(format!("Installation done. {enabled}"));
     }
     #[cfg(windows)]
@@ -757,7 +811,7 @@ if ($null -ne $svc) { Start-Service -Name $svc.Name -ErrorAction SilentlyContinu
 "#;
         run_privileged_shell(script)?;
         // Step 1 done (install). Now run the same 2/3/4 flow as Enable Unlimited.
-        let enabled = enable_unlimited_service()?;
+        let enabled = enable_unlimited_service_inner(true)?;
         return Ok(format!("Installation done. {enabled}"));
     }
 
