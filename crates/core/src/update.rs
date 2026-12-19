@@ -364,6 +364,26 @@ pub fn check_update() -> Result<UpdateStatus, String> {
     })
 }
 
+pub fn update_available_message(status: &UpdateStatus) -> String {
+    if !status.available {
+        return format!("Already up to date (v{}).", status.current);
+    }
+    if status.asset.is_some() {
+        format!(
+            "Update available: v{} (current v{}).",
+            status.latest, status.current
+        )
+    } else {
+        format!(
+            "Update available: v{} (current v{}), but no compatible auto-install asset was found for {} {}. Install manually from the release page.",
+            status.latest,
+            status.current,
+            status.component.name(),
+            status.kind.label()
+        )
+    }
+}
+
 pub fn install_update(status: &UpdateStatus) -> Result<String, String> {
     if !status.available {
         return Ok(format!("Already up to date (v{}).", status.current));

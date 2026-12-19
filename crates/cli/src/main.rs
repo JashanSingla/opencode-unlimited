@@ -398,25 +398,41 @@ fn cmd_update(args: UpdateArgs) -> Result<(), String> {
     print_kv("Current version", &format!("v{current}"));
     print_kv("Install type", kind.label());
 
-    let release = core::fetch_latest_release()?;
-    let latest = core::normalize_version(&release.tag_name);
-    print_kv("Latest version", &format!("v{latest}"));
+    let status = core::check_update()?;
+    print_kv("Latest version", &format!("v{}", status.latest));
 
-    if !core::is_newer_version(&release.tag_name, &current) {
+    if !status.available {
         println!("Status:           Already up to date.");
+        return Ok(());
+    }
+
+    if status.asset.is_none() {
+        println!(
+            "Status:           Update available, but no compatible auto-install asset was found for {} {}.",
+            status.component.name(),
+            status.kind.label()
+        );
+        if let Some(url) = status.html_url.as_ref() {
+            print_kv("Release", url);
+        }
+        println!("Install manually from the release page.");
         return Ok(());
     }
 
     if args.check {
         println!("Status:           Update available.");
-        if let Some(url) = release.html_url {
-            print_kv("Release", &url);
+        if let Some(asset) = status.asset.as_ref() {
+            print_kv("Asset", &asset.name);
         }
+        if let Some(url) = status.html_url.as_ref() {
+            print_kv("Release", url);
+        }
+        println!("Run `opencode-unlimited update` (without --check) to install it.");
         return Ok(());
     }
 
     println!("Status:           Update available. Downloading and installing...");
-    let msg = core::perform_update()?;
+    let msg = core::install_update(&status)?;
     println!();
     println!("{msg}");
     Ok(())

@@ -351,13 +351,15 @@ impl WarpWidget {
                 match result {
                     Ok(info) => {
                         if info.available {
-                            this.status = format!(
-                                "Update available: v{} (current v{}). Click Install update.",
-                                info.latest, info.current
-                            );
-                            this.available_update = Some(info);
+                            this.status = core::update_available_message(&info);
+                            if info.asset.is_some() {
+                                this.status = format!("{} Click Install update.", this.status);
+                                this.available_update = Some(info);
+                            } else {
+                                this.available_update = None;
+                            }
                         } else {
-                            this.status = format!("Already up to date (v{}).", info.current);
+                            this.status = core::update_available_message(&info);
                             this.available_update = None;
                         }
                     }

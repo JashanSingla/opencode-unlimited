@@ -167,12 +167,15 @@ fn run_loop(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> Result<(),
                 }
                 Msg::UpdateAvailable(info) => {
                     app.is_updating = false;
-                    app.status = format!(
-                        "Update available: v{} (current v{})",
-                        info.latest, info.current
-                    );
-                    app.message = format!("Press 'u' again to install update v{}.", info.latest);
-                    app.available_update = Some(info);
+                    app.status = core::update_available_message(&info);
+                    if info.asset.is_some() {
+                        app.message =
+                            format!("Press 'u' again to install update v{}.", info.latest);
+                        app.available_update = Some(info);
+                    } else {
+                        app.message = "No compatible auto-install asset for this install type. Install manually from the release page.".to_string();
+                        app.available_update = None;
+                    }
                 }
                 Msg::ActionDone(msg) => {
                     app.is_installing_unlimited = false;
@@ -612,7 +615,7 @@ fn hover_message(_app: &AppState, col: u16, row: u16) -> Option<&'static str> {
         2 => Some("Connect Opencode service to local proxy 127.0.0.1:40000"),
         3 => Some("Check Opencode connection"),
         4 => Some("Disconnect Opencode service from proxy"),
-        5 => Some("Check and install latest app update"),
+        5 => Some("Check for update; press again to install if available"),
         6 => Some("Enable Unlimited service"),
         7 => Some("Install Unlimited"),
         8 => Some("Type interval seconds, Enter apply, s save"),
@@ -822,7 +825,7 @@ fn ui(f: &mut Frame, app: &mut AppState) {
         Line::from("o  Connect Opencode to proxy 127.0.0.1:40000"),
         Line::from("k  Check Opencode connection"),
         Line::from("d  Disconnect Opencode from proxy"),
-        Line::from("u  Check/install update"),
+        Line::from("u  Check for update / install available update"),
         Line::from("e  Enable Unlimited"),
         Line::from("i  Install Unlimited"),
         Line::from("0-9 + Enter set interval, s save"),
