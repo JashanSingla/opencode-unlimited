@@ -248,16 +248,32 @@ fn run_user_cmd_with_input(
     }
 }
 
+fn is_unknown_subcommand(msg: &str) -> bool {
+    let m = msg.to_lowercase();
+    m.contains("unrecognized subcommand")
+        || m.contains("unknown subcommand")
+        || m.contains("unknown command")
+        || m.contains("unrecognized command")
+        || m.contains("no such subcommand")
+        || m.contains("unexpected argument")
+}
+
 fn svc_cli_try(args_list: &[&[&str]]) -> (bool, String) {
     let mut last = String::new();
+    let mut best_meaningful: Option<String> = None;
     let program = warp_cli_program();
     for args in args_list {
         match run_user_cmd(program.as_os_str(), args) {
             Ok(out) => return (true, out),
-            Err(e) => last = e,
+            Err(e) => {
+                if !is_unknown_subcommand(&e) && best_meaningful.is_none() {
+                    best_meaningful = Some(e.clone());
+                }
+                last = e;
+            }
         }
     }
-    (false, last)
+    (false, best_meaningful.unwrap_or(last))
 }
 
 fn looks_like_tos_prompt(text: &str) -> bool {
@@ -300,17 +316,67 @@ fn ensure_systemd_available() -> Result<(), String> {
 
 fn registration_needs_reset(msg: &str) -> bool {
     let m = msg.to_lowercase();
+    // Only delete when warp-cli explicitly indicates the existing registration is stale/broken
+    // or must be removed. Do NOT delete for "already registered" healthy states.
     m.contains("delete existing registration")
         || m.contains("delete your existing registration")
-        || (m.contains("registration") && m.contains("delete"))
-        || m.contains("already registered")
+        || (m.contains("registration")
+            && m.contains("delete")
+            && (m.contains("missing")
+                || m.contains("invalid")
+                || m.contains("expired")
+                || m.contains("corrupt")))
+        || m.contains("missing registration")
+        || m.contains("registration missing")
+        || m.contains("invalid registration")
+        || m.contains("expired registration")
+}
+
+fn registration_already_ok(msg: &str) -> bool {
+    let m = msg.to_lowercase();
+    m.contains("already registered")
         || m.contains("existing registration")
         || m.contains("registration already exists")
-        || m.contains("missing registration")
-        || m.contains("not registered")
+        || m.contains("already exists")
+        || (m.contains("registered")
+            && !m.contains("not registered")
+            && !m.contains("unregistered"))
+}
+
+fn warp_status_looks_ready() -> bool {
+    let program = warp_cli_program();
+    // If status works, service/CLI are responsive. This is used as a fallback when
+    // registration subcommand probing is inconclusive across warp-cli versions.
+    let check = |out: String| {
+        let l = out.to_lowercase();
+        !l.trim().is_empty() && !l.contains("missing registration") && !l.contains("not registered")
+    };
+    if let Ok(out) = run_user_cmd(program.as_os_str(), &["--accept-tos", "status"]) {
+        if check(out.clone()) {
+            return true;
+        }
+        // A real status response (even "missing registration") means CLI is responsive.
+        let l = out.to_lowercase();
+        if l.contains("missing registration") || l.contains("not registered") {
+            return false;
+        }
+        if !l.trim().is_empty() {
+            return true;
+        }
+    }
+    if let Ok(out) = run_user_cmd(program.as_os_str(), &["status"]) {
+        return check(out);
+    }
+    false
 }
 
 fn ensure_registration() -> (bool, String) {
+    // Manual/already-configured setups: if warp-cli is already responsive and not missing
+    // registration, don't churn registration (and don't surface version-specific subcommand errors).
+    if warp_status_looks_ready() {
+        return (true, String::new());
+    }
+
     // Try to create/register first (works for fresh installs).
     let (ok, msg) = svc_cli_try(&[
         &["--accept-tos", "registration", "new"],
@@ -319,6 +385,11 @@ fn ensure_registration() -> (bool, String) {
         &["register"],
     ]);
     if ok {
+        return (true, msg);
+    }
+
+    // Already registered / not an error that needs a new registration.
+    if registration_already_ok(&msg) {
         return (true, msg);
     }
 
@@ -334,15 +405,19 @@ fn ensure_registration() -> (bool, String) {
             &["registration", "new"],
             &["register"],
         ]);
-        if ok2 {
+        if ok2 || registration_already_ok(&msg2) {
             return (true, msg2);
         }
         return (false, msg2);
     }
 
-    // Already registered / not an error that needs a new registration.
-    let ml = msg.to_lowercase();
-    if ml.contains("already") || ml.contains("registered") {
+    // Unknown subcommand / version mismatch: if status is healthy, don't fail setup.
+    if is_unknown_subcommand(&msg) && warp_status_looks_ready() {
+        return (true, String::new());
+    }
+
+    // If the client is already connected/ready (manual setup), don't fail.
+    if warp_status_looks_ready() {
         return (true, msg);
     }
 
@@ -393,6 +468,24 @@ fn configure_unlimited_proxy() -> Result<String, String> {
             let (ok, msg) = svc_cli_try(&[&["--accept-tos", "connect"], &["connect"]]);
             connect_ok = ok;
             let _ = msg;
+        }
+    }
+
+    // If warp-cli is already registered/connected (manual setup), don't treat
+    // an unknown "register" subcommand as a hard failure.
+    if !reg_ok && (is_unknown_subcommand(&reg_msg) || registration_already_ok(&reg_msg)) {
+        if let Ok(status) = run_user_cmd(warp_cli_program().as_os_str(), &["status"]) {
+            let sl = status.to_lowercase();
+            if sl.contains("connected")
+                || sl.contains("status update")
+                || sl.contains("success")
+                || (!sl.contains("missing registration")
+                    && !sl.contains("not registered")
+                    && !sl.trim().is_empty())
+            {
+                reg_ok = true;
+                reg_msg.clear();
+            }
         }
     }
 
@@ -496,6 +589,25 @@ if (Test-Path $startup) {
     let _ = run_privileged_shell(script);
 }
 
+fn post_enable_setup() -> String {
+    // Steps requested for both install/enable flows:
+    // 2) enable unlimited (already done by caller)  3) connect opencode  4) reset limit once
+    let mut parts: Vec<String> = Vec::new();
+
+    match crate::opencode::connect_opencode_proxy() {
+        Ok(msg) => parts.push(msg),
+        Err(e) => parts.push(format!("OpenCode connect step failed: {e}")),
+    }
+
+    let proxy = crate::config::OPENCODE_PROXY.to_string();
+    match rotate_ip(&proxy, None) {
+        Ok(new_ip) => parts.push(format!("Limit reset once (IP rotated to {new_ip}).")),
+        Err(e) => parts.push(format!("Initial limit reset failed: {e}")),
+    }
+
+    parts.join(" ")
+}
+
 pub fn enable_unlimited_service() -> Result<String, String> {
     #[cfg(target_os = "linux")]
     {
@@ -513,8 +625,9 @@ pub fn enable_unlimited_service() -> Result<String, String> {
         if already_active {
             disable_warp_taskbar_autostart();
             let config_msg = configure_unlimited_proxy()?;
+            let setup_msg = post_enable_setup();
             return Ok(format!(
-                "Unlimited service already active (manual/system). {config_msg}"
+                "Unlimited service already active (manual/system). {config_msg} {setup_msg}"
             ));
         }
 
@@ -539,7 +652,8 @@ pub fn enable_unlimited_service() -> Result<String, String> {
             )
         };
         let config_msg = configure_unlimited_proxy()?;
-        return Ok(format!("{service_msg} {config_msg}"));
+        let setup_msg = post_enable_setup();
+        return Ok(format!("{service_msg} {config_msg} {setup_msg}"));
     }
     #[cfg(target_os = "macos")]
     {
@@ -548,8 +662,9 @@ pub fn enable_unlimited_service() -> Result<String, String> {
         )?;
         disable_warp_taskbar_autostart();
         let config_msg = configure_unlimited_proxy()?;
+        let setup_msg = post_enable_setup();
         return Ok(format!(
-            "Unlimited service enabled/started (macOS). {config_msg}"
+            "Unlimited service enabled/started (macOS). {config_msg} {setup_msg}"
         ));
     }
     #[cfg(windows)]
@@ -559,8 +674,9 @@ pub fn enable_unlimited_service() -> Result<String, String> {
         );
         disable_warp_taskbar_autostart();
         let config_msg = configure_unlimited_proxy()?;
+        let setup_msg = post_enable_setup();
         return Ok(format!(
-            "Enable/start command sent for Cloudflare WARP service (Windows). {config_msg}"
+            "Enable/start command sent for Cloudflare WARP service (Windows). {config_msg} {setup_msg}"
         ));
     }
     #[allow(unreachable_code)]
@@ -572,7 +688,7 @@ pub fn install_unlimited() -> Result<String, String> {
     {
         // Manual-first: if WARP CLI+service are already installed (e.g. user manages
         // warp-svc manually with systemctl/sudo), skip package installation and just
-        // ensure the service is enabled + proxy is configured.
+        // run the same enable+connect+reset flow as "Enable Unlimited".
         if warp_cli_exists() && warp_svc_installed() {
             let enabled = enable_unlimited_service()?;
             return Ok(format!("Unlimited already installed. {enabled}"));
@@ -608,7 +724,10 @@ done
 pkill -x warp-taskbar >/dev/null 2>&1 || true
 "#;
         run_privileged_shell(script)?;
-        disable_warp_taskbar_autostart();
+        // Step 1 done (install). Now run the same 2/3/4 flow as Enable Unlimited:
+        // enable/configure, connect opencode, reset limit once.
+        let enabled = enable_unlimited_service()?;
+        return Ok(format!("Installation done. {enabled}"));
     }
     #[cfg(target_os = "macos")]
     {
@@ -621,7 +740,9 @@ rm -f "$TMP"
 launchctl kickstart -k system/com.cloudflare.1dot1dot1dot1.macos 2>/dev/null || true
 "#;
         run_privileged_shell(script)?;
-        disable_warp_taskbar_autostart();
+        // Step 1 done (install). Now run the same 2/3/4 flow as Enable Unlimited.
+        let enabled = enable_unlimited_service()?;
+        return Ok(format!("Installation done. {enabled}"));
     }
     #[cfg(windows)]
     {
@@ -635,13 +756,13 @@ $svc = Get-Service | Where-Object { $_.Name -match 'Cloudflare.*WARP|WARP' } | S
 if ($null -ne $svc) { Start-Service -Name $svc.Name -ErrorAction SilentlyContinue }
 "#;
         run_privileged_shell(script)?;
-        disable_warp_taskbar_autostart();
+        // Step 1 done (install). Now run the same 2/3/4 flow as Enable Unlimited.
+        let enabled = enable_unlimited_service()?;
+        return Ok(format!("Installation done. {enabled}"));
     }
 
-    let config_msg = configure_unlimited_proxy()?;
-    Ok(format!(
-        "Installation done. Unlimited installed. {config_msg}"
-    ))
+    #[allow(unreachable_code)]
+    Err("Unsupported platform".to_string())
 }
 
 #[allow(dead_code)]

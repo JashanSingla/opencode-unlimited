@@ -20,6 +20,7 @@ enum Msg {
     Error(String),
     UpdateDone(String),
     UpdateError(String),
+    UpdateAvailable(core::UpdateStatus),
     ActionDone(String),
     ActionError(String),
 }
@@ -42,6 +43,7 @@ struct AppState {
     token_stats: core::TokenStats,
     should_quit: bool,
     help_area: Rect,
+    available_update: Option<core::UpdateStatus>,
 }
 
 impl AppState {
@@ -66,6 +68,7 @@ impl AppState {
             token_stats: core::TokenStats::default(),
             should_quit: false,
             help_area: Rect::default(),
+            available_update: None,
         }
     }
 }
@@ -154,11 +157,22 @@ fn run_loop(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> Result<(),
                     app.is_updating = false;
                     app.status = "Update complete".to_string();
                     app.message = msg;
+                    app.available_update = None;
                 }
                 Msg::UpdateError(e) => {
                     app.is_updating = false;
                     app.status = format!("Update failed: {e}");
                     app.message = app.status.clone();
+                    // keep available_update so user can retry install
+                }
+                Msg::UpdateAvailable(info) => {
+                    app.is_updating = false;
+                    app.status = format!(
+                        "Update available: v{} (current v{})",
+                        info.latest, info.current
+                    );
+                    app.message = format!("Press 'u' again to install update v{}.", info.latest);
+                    app.available_update = Some(info);
                 }
                 Msg::ActionDone(msg) => {
                     app.is_installing_unlimited = false;
@@ -401,12 +415,35 @@ fn start_update(app: &mut AppState, tx: mpsc::Sender<Msg>) {
     {
         return;
     }
+
+    if let Some(update) = app.available_update.clone() {
+        app.is_updating = true;
+        app.status = format!("Installing update v{}...", update.latest);
+        app.message = "Downloading and installing compatible update...".to_string();
+        thread::spawn(move || match core::install_update(&update) {
+            Ok(msg) => {
+                let _ = tx.send(Msg::UpdateDone(msg));
+            }
+            Err(e) => {
+                let _ = tx.send(Msg::UpdateError(e));
+            }
+        });
+        return;
+    }
+
     app.is_updating = true;
     app.status = "Checking for updates...".to_string();
     app.message = "Checking latest GitHub release...".to_string();
-    thread::spawn(move || match core::perform_update() {
-        Ok(msg) => {
-            let _ = tx.send(Msg::UpdateDone(msg));
+    thread::spawn(move || match core::check_update() {
+        Ok(info) => {
+            if info.available {
+                let _ = tx.send(Msg::UpdateAvailable(info));
+            } else {
+                let _ = tx.send(Msg::UpdateDone(format!(
+                    "Already up to date (v{}).",
+                    info.current
+                )));
+            }
         }
         Err(e) => {
             let _ = tx.send(Msg::UpdateError(e));
@@ -425,7 +462,8 @@ fn start_enable_unlimited_action(app: &mut AppState, tx: mpsc::Sender<Msg>) {
     }
     app.is_enabling_unlimited = true;
     app.status = "Enabling Unlimited...".to_string();
-    app.message = "Enabling Unlimited service (admin prompt may appear)...".to_string();
+    app.message =
+        "Enabling/configuring Unlimited, connecting OpenCode, resetting limit once...".to_string();
     thread::spawn(move || match core::enable_unlimited_service() {
         Ok(msg) => {
             let _ = tx.send(Msg::ActionDone(msg));
@@ -513,7 +551,7 @@ fn start_install_unlimited_action(app: &mut AppState, tx: mpsc::Sender<Msg>) {
     }
     app.is_installing_unlimited = true;
     app.status = "Installing Unlimited...".to_string();
-    app.message = "Installing Unlimited (admin prompt may appear)...".to_string();
+    app.message = "Installing Unlimited, then enabling/configuring, connecting OpenCode, resetting limit once...".to_string();
     thread::spawn(move || match core::install_unlimited() {
         Ok(msg) => {
             let _ = tx.send(Msg::ActionDone(msg));

@@ -373,6 +373,7 @@ fn cmd_stop() -> Result<(), String> {
 fn cmd_enable_warp() -> Result<(), String> {
     println!("opencode-unlimited - Enable Unlimited");
     println!("{}", "-".repeat(60));
+    println!("Enabling Unlimited, connecting OpenCode, and resetting limit once...");
     let msg = core::enable_unlimited_service()?;
     println!("{msg}");
     Ok(())
@@ -381,7 +382,9 @@ fn cmd_enable_warp() -> Result<(), String> {
 fn cmd_install_unlimited() -> Result<(), String> {
     println!("opencode-unlimited - Install Unlimited");
     println!("{}", "-".repeat(60));
-    println!("Installing Unlimited (may prompt for admin password)...");
+    println!(
+        "Installing Unlimited, then enabling/configuring, connecting OpenCode, and resetting limit once (may prompt for admin password)..."
+    );
     let msg = core::install_unlimited()?;
     println!("{msg}");
     Ok(())

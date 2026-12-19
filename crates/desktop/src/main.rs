@@ -47,6 +47,7 @@ struct WarpWidget {
     dep_status: Vec<core::DependencyStatus>,
     input_focused: bool,
     focus_handle: FocusHandle,
+    available_update: Option<core::UpdateStatus>,
 }
 
 impl WarpWidget {
@@ -101,6 +102,7 @@ impl WarpWidget {
             dep_status,
             input_focused: false,
             focus_handle,
+            available_update: None,
         }
     }
 
@@ -307,22 +309,61 @@ impl WarpWidget {
         {
             return;
         }
+
+        // If we already found an update, this button becomes "Install update".
+        if let Some(update) = self.available_update.clone() {
+            self.is_updating = true;
+            self.status = format!("Installing update v{}...", update.latest);
+            cx.notify();
+            cx.spawn(async move |this, cx: &mut gpui::AsyncApp| {
+                let result = cx
+                    .background_spawn(async move { core::install_update(&update) })
+                    .await;
+                let _ = this.update(cx, |this, cx| {
+                    this.is_updating = false;
+                    match result {
+                        Ok(msg) => {
+                            this.status = msg;
+                            this.available_update = None;
+                        }
+                        Err(e) => {
+                            this.status = format!("Update failed: {e}");
+                            // Keep available_update so user can retry install.
+                        }
+                    }
+                    cx.notify();
+                });
+            })
+            .detach();
+            return;
+        }
+
         self.is_updating = true;
         self.status = "Checking for update...".to_string();
         cx.notify();
 
         cx.spawn(async move |this, cx: &mut gpui::AsyncApp| {
             let result = cx
-                .background_spawn(async move { core::perform_update() })
+                .background_spawn(async move { core::check_update() })
                 .await;
             let _ = this.update(cx, |this, cx| {
                 this.is_updating = false;
                 match result {
-                    Ok(msg) => {
-                        this.status = msg;
+                    Ok(info) => {
+                        if info.available {
+                            this.status = format!(
+                                "Update available: v{} (current v{}). Click Install update.",
+                                info.latest, info.current
+                            );
+                            this.available_update = Some(info);
+                        } else {
+                            this.status = format!("Already up to date (v{}).", info.current);
+                            this.available_update = None;
+                        }
                     }
                     Err(e) => {
-                        this.status = format!("Update failed: {e}");
+                        this.status = format!("Update check failed: {e}");
+                        this.available_update = None;
                     }
                 }
                 cx.notify();
@@ -593,9 +634,15 @@ impl Render for WarpWidget {
 
         let version = format!("v{}", core::current_version());
         let update_label = if is_updating {
-            "Updating..."
+            if self.available_update.is_some() {
+                "Installing update...".to_string()
+            } else {
+                "Checking...".to_string()
+            }
+        } else if let Some(u) = &self.available_update {
+            format!("Install update v{}", u.latest)
         } else {
-            "Check for update"
+            "Check for update".to_string()
         };
         let token_stats = self.token_stats.clone();
         let fmt = core::format_token_count;
