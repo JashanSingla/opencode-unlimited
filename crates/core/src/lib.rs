@@ -16,7 +16,7 @@ pub use platform::{is_pid_running, stop_running_process};
 pub use update::{
     AppComponent, UpdateStatus, check_update, current_version, detect_component,
     detect_install_kind, fetch_latest_release, install_update, is_newer_version, normalize_version,
-    perform_update,
+    perform_update, update_available_message,
 };
 
 pub use tokens::{
@@ -92,6 +92,42 @@ mod tests {
             "HTTPS_PROXY=http://127.0.0.1:40000".to_string(),
         ];
         assert!(has_proxy_env(&vars, OPENCODE_PROXY));
+    }
+
+    #[test]
+    fn has_proxy_env_is_case_insensitive() {
+        let vars = vec![
+            "http_proxy=http://127.0.0.1:40000".to_string(),
+            "https_proxy=http://127.0.0.1:40000".to_string(),
+        ];
+        assert!(has_proxy_env(&vars, OPENCODE_PROXY));
+    }
+
+    #[test]
+    fn parse_env_lines_accepts_json_and_key_value() {
+        let vars = parse_env_lines(
+            "{\n  \"HTTP_PROXY\": \"http://127.0.0.1:40000\",\n  \"HTTPS_PROXY\": \"http://127.0.0.1:40000\"\n}\n",
+        );
+        assert!(has_proxy_env(&vars, OPENCODE_PROXY));
+        let vars2 = parse_env_lines(
+            "HTTP_PROXY=http://127.0.0.1:40000\nHTTPS_PROXY=http://127.0.0.1:40000",
+        );
+        assert!(has_proxy_env(&vars2, OPENCODE_PROXY));
+    }
+
+    #[test]
+    fn update_available_message_is_clear_when_no_asset() {
+        let status = super::update::UpdateStatus {
+            current: "0.4.13".into(),
+            latest: "0.4.14".into(),
+            available: true,
+            kind: super::update::InstallKind::Standalone,
+            component: super::update::AppComponent::Cli,
+            asset: None,
+            html_url: None,
+        };
+        let msg = super::update::update_available_message(&status);
+        assert!(msg.contains("no compatible auto-install asset"));
     }
 
     #[test]
