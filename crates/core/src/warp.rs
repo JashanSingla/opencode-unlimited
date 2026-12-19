@@ -433,6 +433,69 @@ fn configure_unlimited_proxy() -> Result<String, String> {
     Ok(msg)
 }
 
+#[cfg(target_os = "linux")]
+fn disable_warp_taskbar_autostart() {
+    // Best-effort: Cloudflare WARP ships a GUI taskbar autostart entry; we only need warp-svc/warp-cli.
+    let script = r#"
+for f in /etc/xdg/autostart/*warp*taskbar*.desktop /etc/xdg/autostart/*WarpTaskbar*.desktop /etc/xdg/autostart/com.cloudflare.WarpTaskbar.desktop; do
+  [ -f "$f" ] || continue
+  if grep -q '^Hidden=' "$f" 2>/dev/null; then
+    sed -i 's/^Hidden=.*/Hidden=true/' "$f" 2>/dev/null || true
+  else
+    printf '\nHidden=true\n' >> "$f" 2>/dev/null || true
+  fi
+done
+pkill -x warp-taskbar >/dev/null 2>&1 || true
+"#;
+    let _ = run_privileged_shell(script);
+}
+
+#[cfg(target_os = "macos")]
+fn disable_warp_taskbar_autostart() {
+    // Best-effort: disable Cloudflare WARP GUI app autostart/keepalive; keep the system service.
+    let script = r#"
+for label in com.cloudflare.1dot1dot1dot1.macos.loginlauncherapp com.cloudflare.1dot1dot1dot1.macos.loginlauncheraapp; do
+  launchctl bootout gui/$(id -u)/$label >/dev/null 2>&1 || true
+  launchctl disable gui/$(id -u)/$label >/dev/null 2>&1 || true
+done
+pkill -f 'Cloudflare WARP' >/dev/null 2>&1 || true
+pkill -f 'CloudflareWARP' >/dev/null 2>&1 || true
+exit 0
+"#;
+    let _ = run_privileged_shell(script);
+}
+
+#[cfg(windows)]
+fn disable_warp_taskbar_autostart() {
+    // Best-effort: stop/disable GUI taskbar autostarts; do not touch WARP service.
+    let script = r#"
+$ErrorActionPreference = "SilentlyContinue"
+Get-Process | Where-Object { $_.ProcessName -match 'Cloudflare.*WARP|warp-taskbar' -and $_.ProcessName -notmatch 'warp-svc' } | Stop-Process -Force
+$runBases = @(
+  'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run',
+  'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run',
+  'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run'
+)
+foreach ($base in $runBases) {
+  if (-not (Test-Path $base)) { continue }
+  Get-ItemProperty -Path $base | Get-Member -MemberType NoteProperty | ForEach-Object {
+    $name = $_.Name
+    if ($name -match '^(PSPath|PSParentPath|PSChildName|PSDrive|PSProvider)$') { return }
+    $val = (Get-ItemProperty -Path $base -Name $name -ErrorAction SilentlyContinue).$name
+    if ($val -is [string] -and $val -match 'Cloudflare.*WARP|warp-taskbar') {
+      Remove-ItemProperty -Path $base -Name $name -ErrorAction SilentlyContinue
+    }
+  }
+}
+$startup = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Startup'
+if (Test-Path $startup) {
+  Get-ChildItem -Path $startup -Filter '*Cloudflare*WARP*' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+  Get-ChildItem -Path $startup -Filter '*warp-taskbar*' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+}
+"#;
+    let _ = run_privileged_shell(script);
+}
+
 pub fn enable_unlimited_service() -> Result<String, String> {
     #[cfg(target_os = "linux")]
     {
@@ -448,6 +511,7 @@ pub fn enable_unlimited_service() -> Result<String, String> {
             .unwrap_or(false);
 
         if already_active {
+            disable_warp_taskbar_autostart();
             let config_msg = configure_unlimited_proxy()?;
             return Ok(format!(
                 "Unlimited service already active (manual/system). {config_msg}"
@@ -455,6 +519,7 @@ pub fn enable_unlimited_service() -> Result<String, String> {
         }
 
         run_privileged_shell("systemctl enable --now warp-svc")?;
+        disable_warp_taskbar_autostart();
         let active = Command::new("systemctl")
             .args(["is-active", "warp-svc"])
             .output()
@@ -481,6 +546,7 @@ pub fn enable_unlimited_service() -> Result<String, String> {
         run_privileged_shell(
             "launchctl enable system/com.cloudflare.1dot1dot1dot1.macos 2>/dev/null || true; launchctl kickstart -k system/com.cloudflare.1dot1dot1dot1.macos 2>/dev/null || true",
         )?;
+        disable_warp_taskbar_autostart();
         let config_msg = configure_unlimited_proxy()?;
         return Ok(format!(
             "Unlimited service enabled/started (macOS). {config_msg}"
@@ -491,6 +557,7 @@ pub fn enable_unlimited_service() -> Result<String, String> {
         let _ = run_privileged_shell(
             "$svc = Get-Service | Where-Object { $_.Name -match 'Cloudflare.*WARP|WARP' } | Select-Object -First 1; if ($null -eq $svc) { throw 'Cloudflare WARP service not found' }; Set-Service -Name $svc.Name -StartupType Automatic; Start-Service -Name $svc.Name -ErrorAction SilentlyContinue",
         );
+        disable_warp_taskbar_autostart();
         let config_msg = configure_unlimited_proxy()?;
         return Ok(format!(
             "Enable/start command sent for Cloudflare WARP service (Windows). {config_msg}"
@@ -529,8 +596,19 @@ echo "deb [signed-by=/usr/share/keyrings/cloudflare-warp-archive-keyring.gpg] ht
 apt-get update
 apt-get install -y cloudflare-warp
 systemctl enable --now warp-svc
+# Prevent the WARP GUI taskbar from auto-starting (we only need warp-svc/warp-cli).
+for f in /etc/xdg/autostart/*warp*taskbar*.desktop /etc/xdg/autostart/*WarpTaskbar*.desktop /etc/xdg/autostart/com.cloudflare.WarpTaskbar.desktop; do
+  [ -f "$f" ] || continue
+  if grep -q '^Hidden=' "$f" 2>/dev/null; then
+    sed -i 's/^Hidden=.*/Hidden=true/' "$f" 2>/dev/null || true
+  else
+    printf '\nHidden=true\n' >> "$f" 2>/dev/null || true
+  fi
+done
+pkill -x warp-taskbar >/dev/null 2>&1 || true
 "#;
         run_privileged_shell(script)?;
+        disable_warp_taskbar_autostart();
     }
     #[cfg(target_os = "macos")]
     {
@@ -543,6 +621,7 @@ rm -f "$TMP"
 launchctl kickstart -k system/com.cloudflare.1dot1dot1dot1.macos 2>/dev/null || true
 "#;
         run_privileged_shell(script)?;
+        disable_warp_taskbar_autostart();
     }
     #[cfg(windows)]
     {
@@ -556,6 +635,7 @@ $svc = Get-Service | Where-Object { $_.Name -match 'Cloudflare.*WARP|WARP' } | S
 if ($null -ne $svc) { Start-Service -Name $svc.Name -ErrorAction SilentlyContinue }
 "#;
         run_privileged_shell(script)?;
+        disable_warp_taskbar_autostart();
     }
 
     let config_msg = configure_unlimited_proxy()?;
