@@ -42,14 +42,15 @@
 
 ### On Desktop GUI Application (works for `opencode` CLI and OpenCode Desktop app when `opencode` is on PATH)
 
-1. **Install unlimited** (only once)
-2. **Connect Opencode** (whenever you want to use unlimited `opencode` CLI)
-3. **Check connection** to make sure Unlimited opencode is working
-4. **Reset Limit** whenever you want by clicking the button
-5. **Auto reset** for specific time intervals
-6. **Disconnect opencode** whenever you want to leave or want to use without the App
+1. **Install unlimited** (first-time setup) — installs WARP if needed, enables/configures Unlimited proxy, connects OpenCode, and does one initial **Reset Limit**.
+2. **Enable unlimited** — use this when WARP is already installed/manual (or to re-apply setup). It enables/configures Unlimited proxy, connects OpenCode, and does one **Reset Limit**.
+3. **Check connection** to make sure Unlimited OpenCode is working.
+4. **Reset Limit** whenever you want by clicking the button.
+5. **Auto reset** for specific time intervals.
+6. **Disconnect opencode** whenever you want to leave or want to use without the App.
+7. **Check for update** — checks GitHub releases; if an update is available the button becomes **Install update vX** to install the compatible package/asset.
 
-The Desktop GUI only controls the proxy routing used by the `opencode` CLI.
+The Desktop GUI controls the shared OpenCode service proxy routing (used by OpenCode CLI and OpenCode Desktop in normal shared-service mode).
 
 ### CLI + TUI
 
@@ -93,9 +94,9 @@ opencode-unlimited desktop   # alias: gui
 - `o` connect OpenCode to proxy
 - `k` check connection
 - `d` disconnect OpenCode from proxy
-- `e` enable Unlimited
-- `i` install Unlimited
-- `u` check/install app update
+- `e` enable Unlimited (also connects OpenCode + resets limit once)
+- `i` install Unlimited (installs WARP if needed, then same as enable)
+- `u` check for update / install available update
 - `q` quit
 
 ### Token Ledger
@@ -111,6 +112,15 @@ Token deltas are computed locally from the OpenCode event stream and attributed 
 
 - Proxy endpoint: `http://127.0.0.1:40000`
 - CLI/TUI and Desktop are separate packages/binaries (OpenCode-style split)
-- `install-unlimited` may prompt for admin privileges (sudo/pkexec on Linux, macOS admin prompt, Administrator PowerShell on Windows)
-- `opencode` CLI must be installed and on PATH for Connect/Check/Disconnect and live Token Ledger tracking (works for OpenCode CLI and OpenCode Desktop when both use the same shared OpenCode service)
+- `install-unlimited`/`enable-unlimited` may prompt for admin privileges (sudo/pkexec on Linux, macOS admin prompt, Administrator PowerShell on Windows). On Windows, run as Administrator for privileged setup actions.
+- `install-unlimited` installs WARP only when needed; `install-unlimited` and `enable-unlimited` both configure proxy mode, connect OpenCode, and perform one initial limit reset.
+- `opencode` CLI must be installed and on PATH for Connect/Check/Disconnect and live Token Ledger tracking (works for OpenCode CLI and OpenCode Desktop when both use the same shared OpenCode service; not `--standalone` / separate service contexts).
+- Updates: `update --check` (CLI) / Check button/key only checks. If an update is available, run `opencode-unlimited update` or click/press Install update to download and install the compatible release asset. Restart the app after updating. Windows standalone self-replacement may require manual install from the release asset.
 - Historical all-time totals are seeded from the local OpenCode SQLite DB on first run. The ledger is stored in `token-usage.json` beside `config.json`.
+
+## Troubleshooting
+
+- Run `opencode-unlimited status` to confirm WARP/proxy/OpenCode dependency status.
+- Confirm OpenCode is resolvable: `command -v opencode` (Linux/macOS) or `where opencode` (Windows), then `opencode service status` and `opencode service get env`.
+- Confirm WARP is healthy: `warp-cli status` (or `warp-cli --accept-tos status`).
+- If OpenCode Desktop is running in `--standalone` / separate service mode, connect/check from opencode-unlimited will affect the shared service it invoked, not that private instance.
