@@ -334,22 +334,52 @@ fn make_executable(path: &std::path::Path) -> Result<(), String> {
     Ok(())
 }
 
-pub fn perform_update() -> Result<String, String> {
+#[derive(Debug, Clone)]
+pub struct UpdateStatus {
+    pub current: String,
+    pub latest: String,
+    pub available: bool,
+    pub kind: InstallKind,
+    pub component: AppComponent,
+    pub asset: Option<ReleaseAsset>,
+    pub html_url: Option<String>,
+}
+
+pub fn check_update() -> Result<UpdateStatus, String> {
     let release = fetch_latest_release()?;
     let latest = normalize_version(&release.tag_name);
     let current = current_version().to_string();
-    if !is_newer_version(&release.tag_name, &current) {
-        return Ok(format!("Already up to date (v{current})."));
-    }
     let kind = detect_install_kind();
     let component = detect_component();
-    let asset = select_release_asset_for(&release, kind, component).ok_or_else(|| {
+    let asset = select_release_asset_for(&release, kind, component);
+    let available = is_newer_version(&release.tag_name, &current);
+    Ok(UpdateStatus {
+        current,
+        latest,
+        available,
+        kind,
+        component,
+        asset,
+        html_url: release.html_url.clone(),
+    })
+}
+
+pub fn install_update(status: &UpdateStatus) -> Result<String, String> {
+    if !status.available {
+        return Ok(format!("Already up to date (v{}).", status.current));
+    }
+    let asset = status.asset.clone().ok_or_else(|| {
         format!(
-            "No compatible release asset found for {} {} (v{latest}).",
-            component.name(),
-            kind.label()
+            "No compatible release asset found for {} {} (v{}).",
+            status.component.name(),
+            status.kind.label(),
+            status.latest
         )
     })?;
+    let latest = status.latest.clone();
+    let kind = status.kind;
+    let component = status.component;
+
     let tmp_dir =
         std::env::temp_dir().join(format!("opencode-unlimited-update-{}", std::process::id()));
     std::fs::create_dir_all(&tmp_dir).map_err(|e| format!("failed to create temp dir: {e}"))?;
@@ -535,4 +565,9 @@ pub fn perform_update() -> Result<String, String> {
     };
     let _ = std::fs::remove_dir_all(&tmp_dir);
     Ok(result)
+}
+
+pub fn perform_update() -> Result<String, String> {
+    let status = check_update()?;
+    install_update(&status)
 }

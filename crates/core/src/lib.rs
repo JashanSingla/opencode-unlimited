@@ -14,8 +14,9 @@ pub use opencode::{
 pub use opencode::{check_opencode_connection, connect_opencode_proxy, disconnect_opencode_proxy};
 pub use platform::{is_pid_running, stop_running_process};
 pub use update::{
-    AppComponent, current_version, detect_component, detect_install_kind, fetch_latest_release,
-    is_newer_version, normalize_version, perform_update,
+    AppComponent, UpdateStatus, check_update, current_version, detect_component,
+    detect_install_kind, fetch_latest_release, install_update, is_newer_version, normalize_version,
+    perform_update,
 };
 
 pub use tokens::{
