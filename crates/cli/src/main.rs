@@ -48,14 +48,14 @@ pub enum CommandKind {
     /// Install Unlimited and configure local proxy mode (127.0.0.1:40000)
     #[command(name = "install-unlimited")]
     InstallUnlimited,
-    /// Connect Opencode service to local Unlimited proxy (127.0.0.1:40000)
+    /// Connect OpenCode service (CLI & Desktop) to local Unlimited proxy (127.0.0.1:40000)
     ConnectOpencode,
-    /// Check whether Opencode service is using local Unlimited proxy
+    /// Check whether OpenCode service (CLI & Desktop) is using local Unlimited proxy
     CheckConnection,
     /// Show all-time total and current limit token usage tracked locally
     #[command(name = "token-usage", alias = "tokens")]
     TokenUsage,
-    /// Disconnect Opencode service from local Unlimited proxy
+    /// Disconnect OpenCode service (CLI & Desktop) from local Unlimited proxy
     DisconnectOpencode,
 }
 
@@ -455,7 +455,7 @@ fn cmd_config(args: ConfigArgs) -> Result<(), String> {
 }
 
 fn cmd_connect_opencode() -> Result<(), String> {
-    println!("opencode-unlimited - Connect Opencode");
+    println!("opencode-unlimited - Connect OpenCode (CLI & Desktop)");
     println!("{}", "-".repeat(60));
     let msg = core::connect_opencode_proxy()?;
     println!("{msg}");
@@ -463,7 +463,7 @@ fn cmd_connect_opencode() -> Result<(), String> {
 }
 
 fn cmd_disconnect_opencode() -> Result<(), String> {
-    println!("opencode-unlimited - Disconnect Opencode");
+    println!("opencode-unlimited - Disconnect OpenCode (CLI & Desktop)");
     println!("{}", "-".repeat(60));
     let msg = core::disconnect_opencode_proxy()?;
     println!("{msg}");

@@ -13,14 +13,61 @@ pub struct OpencodeConnectionReport {
     pub socket_check_tool: String,
 }
 
+fn resolve_on_path(name: &str) -> Option<OsString> {
+    #[cfg(windows)]
+    {
+        let out = Command::new("where").arg(name).output().ok()?;
+        if !out.status.success() {
+            return None;
+        }
+        let text = String::from_utf8_lossy(&out.stdout);
+        for line in text.lines() {
+            let p = line.trim().trim_matches('"');
+            if p.is_empty() {
+                continue;
+            }
+            let path = std::path::PathBuf::from(p);
+            if path.exists() {
+                return Some(path.into_os_string());
+            }
+        }
+        None
+    }
+    #[cfg(not(windows))]
+    {
+        let out = Command::new("sh")
+            .args(["-lc", "command -v \"$1\"", "sh", name])
+            .output()
+            .ok()?;
+        if !out.status.success() {
+            return None;
+        }
+        let p = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        if p.is_empty() {
+            return None;
+        }
+        // command -v may return an alias/function name; prefer an actual path.
+        let path = std::path::PathBuf::from(&p);
+        if path.exists() {
+            return Some(path.into_os_string());
+        }
+        // Fall back to the name so Command can resolve it via PATH.
+        Some(OsString::from(name))
+    }
+}
+
 pub(crate) fn opencode_program() -> OsString {
-    if command_exists("opencode") {
-        return OsString::from("opencode");
+    if let Some(p) = resolve_on_path("opencode") {
+        return p;
     }
     #[cfg(windows)]
     {
         if let Some(home) = dirs::home_dir() {
             let p = home.join(".opencode").join("bin").join("opencode.exe");
+            if p.exists() {
+                return p.into_os_string();
+            }
+            let p = home.join(".opencode").join("bin").join("opencode.cmd");
             if p.exists() {
                 return p.into_os_string();
             }
@@ -64,16 +111,32 @@ pub(crate) fn opencode_program() -> OsString {
 
 pub(crate) fn opencode_exists() -> bool {
     let p = opencode_program();
-    if p == OsString::from("opencode") {
-        return command_exists("opencode");
+    // If we resolved to a real path, it exists.
+    if std::path::Path::new(&p).exists() {
+        return true;
     }
-    std::path::Path::new(&p).exists()
+    // Otherwise it's the bare name; check PATH.
+    command_exists("opencode")
 }
 
 fn run_cmd(program: &OsString, args: &[&str]) -> Result<String, String> {
     let display = program.to_string_lossy().to_string();
-    let out = Command::new(program)
-        .args(args)
+    let mut cmd = Command::new(program);
+    cmd.args(args);
+    // Be tolerant of minimal GUI PATHs: if we resolved a concrete binary path,
+    // also prepend its parent dir to PATH for child process resolution.
+    if let Some(parent) = std::path::Path::new(program).parent() {
+        if !parent.as_os_str().is_empty() {
+            let mut paths: Vec<std::ffi::OsString> = vec![parent.as_os_str().to_os_string()];
+            if let Some(existing) = std::env::var_os("PATH") {
+                paths.extend(std::env::split_paths(&existing).map(|p| p.into_os_string()));
+            }
+            if let Ok(joined) = std::env::join_paths(paths) {
+                cmd.env("PATH", joined);
+            }
+        }
+    }
+    let out = cmd
         .output()
         .map_err(|e| format!("failed to run {}: {e}", display))?;
     let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
@@ -97,26 +160,27 @@ fn run_opencode(args: &[&str]) -> Result<String, String> {
 pub fn connect_opencode_proxy() -> Result<String, String> {
     if !opencode_exists() {
         return Err(
-            "OpenCode CLI not found. Install `opencode` and make sure it is in PATH.".to_string(),
+            "OpenCode CLI not found. Install `opencode` (needed to configure OpenCode CLI/Desktop service) and make sure it is in PATH.".to_string(),
         );
     }
     let proxy = OPENCODE_PROXY;
+    // Configure the shared OpenCode background service (used by OpenCode CLI & Desktop).
     run_opencode(&["service", "set", "env", "HTTP_PROXY", proxy])?;
     run_opencode(&["service", "set", "env", "HTTPS_PROXY", proxy])?;
     run_opencode(&["service", "start"])?;
-    Ok("Opencode connected to opencode unlimited".to_string())
+    Ok("OpenCode (CLI/Desktop) connected to opencode unlimited".to_string())
 }
 
 pub fn disconnect_opencode_proxy() -> Result<String, String> {
     if !opencode_exists() {
         return Err(
-            "OpenCode CLI not found. Install `opencode` and make sure it is in PATH.".to_string(),
+            "OpenCode CLI not found. Install `opencode` (needed to configure OpenCode CLI/Desktop service) and make sure it is in PATH.".to_string(),
         );
     }
     let _ = run_opencode(&["service", "unset", "env", "HTTP_PROXY"]);
     let _ = run_opencode(&["service", "unset", "env", "HTTPS_PROXY"]);
     run_opencode(&["service", "start"])?;
-    Ok("Opencode disconnected from opencode unlimited".to_string())
+    Ok("OpenCode (CLI/Desktop) disconnected from opencode unlimited".to_string())
 }
 
 pub fn parse_opencode_pid(info_json: &str) -> Result<u64, String> {
@@ -221,15 +285,27 @@ pub fn parse_env_lines(text: &str) -> Vec<String> {
 }
 
 fn read_service_env() -> Option<Vec<String>> {
-    let out = Command::new(opencode_program())
-        .args(["service", "get", "env"])
-        .output()
-        .ok()?;
-    if !out.status.success() {
-        return None;
+    // Prefer the actual v2 shape: `opencode service get env`
+    // Keep a few fallbacks for other/older builds.
+    for args in [
+        &["service", "get", "env"][..],
+        &["service", "env", "get"][..],
+        &["service", "env", "list"][..],
+    ] {
+        let out = Command::new(opencode_program()).args(args).output().ok();
+        let Some(out) = out else {
+            continue;
+        };
+        if !out.status.success() {
+            continue;
+        }
+        let text = String::from_utf8_lossy(&out.stdout).to_string();
+        let parsed = parse_env_lines(&text);
+        if !parsed.is_empty() || !text.trim().is_empty() {
+            return Some(parsed);
+        }
     }
-    let text = String::from_utf8_lossy(&out.stdout).to_string();
-    Some(parse_env_lines(&text))
+    None
 }
 
 fn read_pid_environ(pid: u64) -> Result<Vec<String>, String> {

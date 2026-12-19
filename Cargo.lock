@@ -3948,7 +3948,7 @@ dependencies = [
 
 [[package]]
 name = "opencode-unlimited"
-version = "0.4.10"
+version = "0.4.11"
 dependencies = [
  "clap",
  "crossterm",
@@ -3959,7 +3959,7 @@ dependencies = [
 
 [[package]]
 name = "opencode-unlimited-core"
-version = "0.4.10"
+version = "0.4.11"
 dependencies = [
  "dirs 6.0.0",
  "reqwest",
@@ -3970,7 +3970,7 @@ dependencies = [
 
 [[package]]
 name = "opencode-unlimited-desktop"
-version = "0.4.10"
+version = "0.4.11"
 dependencies = [
  "gpui",
  "opencode-unlimited-core",

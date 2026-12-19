@@ -6,6 +6,11 @@
 
 <p>Reset OpenCode usage limits by rotating your egress IP through a local Unlimited proxy (Cloudflare WARP).</p>
 
+> **Caveat (why “Desktop-only bundled sidecar, no opencode needed” isn’t possible with this app’s current design):**
+> - This project is a separate `opencode-unlimited` app; it currently controls OpenCode by invoking the `opencode` CLI. That means `opencode` must be available (we now also resolve common install locations, so GUI PATH issues are fixed).
+> - If OpenCode Desktop is running in a separate/private service context (e.g. started with `--standalone` / different service registration/state than the `opencode` CLI we invoke), our commands would configure a different service instance. In that case it would affect CLI but not that Desktop instance.
+> - I also can’t safely “use the Desktop’s bundled sidecar” automatically because its location/name varies by OS/install and is not exposed here; guessing the wrong binary could configure the wrong service.
+
 <p>This project follows an OpenCode-style package split:</p>
 
 <p>
@@ -28,14 +33,14 @@
 
 <p>
   Each guide has one-line and multi-line commands for both the CLI + TUI binary and the Desktop GUI app.<br>
-  Latest release: <a href="https://github.com/JashanSingla/opencode-unlimited/releases/tag/v0.4.10">v0.4.10</a>
+  Latest release: <a href="https://github.com/JashanSingla/opencode-unlimited/releases/tag/v0.4.11">v0.4.11</a>
 </p>
 
 </div>
 
 ## How to use
 
-### On Desktop GUI Application (only works for `opencode` CLI)
+### On Desktop GUI Application (works for `opencode` CLI and OpenCode Desktop app when `opencode` is on PATH)
 
 1. **Install unlimited** (only once)
 2. **Connect Opencode** (whenever you want to use unlimited `opencode` CLI)
@@ -107,5 +112,5 @@ Token deltas are computed locally from the OpenCode event stream and attributed 
 - Proxy endpoint: `http://127.0.0.1:40000`
 - CLI/TUI and Desktop are separate packages/binaries (OpenCode-style split)
 - `install-unlimited` may prompt for admin privileges (sudo/pkexec on Linux, macOS admin prompt, Administrator PowerShell on Windows)
-- `opencode` CLI must be installed for Connect/Check/Disconnect and live Token Ledger tracking
+- `opencode` CLI must be installed and on PATH for Connect/Check/Disconnect and live Token Ledger tracking (works for OpenCode CLI and OpenCode Desktop when both use the same shared OpenCode service)
 - Historical all-time totals are seeded from the local OpenCode SQLite DB on first run. The ledger is stored in `token-usage.json` beside `config.json`.
