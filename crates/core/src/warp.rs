@@ -210,6 +210,44 @@ fn run_user_cmd(program: &std::ffi::OsStr, args: &[&str]) -> Result<String, Stri
     }
 }
 
+fn run_user_cmd_with_input(
+    program: &std::ffi::OsStr,
+    args: &[&str],
+    input: &str,
+) -> Result<String, String> {
+    let display = program.to_string_lossy().to_string();
+    let mut child = Command::new(program)
+        .args(args)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("failed to run {display}: {e}"))?;
+    if let Some(mut stdin) = child.stdin.take() {
+        use std::io::Write;
+        let _ = stdin.write_all(input.as_bytes());
+    }
+    let out = child
+        .wait_with_output()
+        .map_err(|e| format!("failed to run {display}: {e}"))?;
+    let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+    let text = if !stdout.is_empty() {
+        stdout
+    } else {
+        stderr.clone()
+    };
+    if out.status.success() {
+        Ok(text)
+    } else {
+        Err(if !stderr.is_empty() {
+            stderr
+        } else {
+            format!("{display} exited with {}", out.status)
+        })
+    }
+}
+
 fn svc_cli_try(args_list: &[&[&str]]) -> (bool, String) {
     let mut last = String::new();
     let program = warp_cli_program();
@@ -222,6 +260,37 @@ fn svc_cli_try(args_list: &[&[&str]]) -> (bool, String) {
     (false, last)
 }
 
+fn looks_like_tos_prompt(text: &str) -> bool {
+    let t = text.to_lowercase();
+    t.contains("accept terms of service")
+        || t.contains("terms of service and privacy policy")
+        || t.contains("[y/n]")
+}
+
+fn accept_tos_prompt() -> (bool, String) {
+    let program = warp_cli_program();
+    // Some warp-cli versions prompt for ToS on first interactive command even with
+    // --accept-tos on registration. Feed "y" to accept non-interactively.
+    for args in [
+        &["--accept-tos", "status"][..],
+        &["status"][..],
+        &["--accept-tos", "registration", "new"][..],
+        &["--accept-tos", "register"][..],
+    ] {
+        match run_user_cmd_with_input(program.as_os_str(), args, "y\n") {
+            Ok(out) => return (true, out),
+            Err(e) => {
+                // If it succeeded in effect but command returned oddly, keep last; we'll retry.
+                let _ = e;
+            }
+        }
+    }
+    (
+        false,
+        "could not auto-accept Terms of Service prompt".to_string(),
+    )
+}
+
 fn ensure_systemd_available() -> Result<(), String> {
     if !command_exists("systemctl") {
         return Err("systemctl is required to manage the Unlimited service on Linux.".to_string());
@@ -229,24 +298,103 @@ fn ensure_systemd_available() -> Result<(), String> {
     Ok(())
 }
 
-fn configure_unlimited_proxy() -> Result<String, String> {
-    // Give the service a moment to come up before client config.
-    // If it's already up (manual warp-svc), this is harmless.
-    thread::sleep(Duration::from_secs(1));
+fn registration_needs_reset(msg: &str) -> bool {
+    let m = msg.to_lowercase();
+    m.contains("delete existing registration")
+        || m.contains("delete your existing registration")
+        || (m.contains("registration") && m.contains("delete"))
+        || m.contains("already registered")
+        || m.contains("existing registration")
+        || m.contains("registration already exists")
+        || m.contains("missing registration")
+        || m.contains("not registered")
+}
 
-    let (reg_ok, reg_msg) = svc_cli_try(&[
+fn ensure_registration() -> (bool, String) {
+    // Try to create/register first (works for fresh installs).
+    let (ok, msg) = svc_cli_try(&[
         &["--accept-tos", "registration", "new"],
         &["--accept-tos", "register"],
         &["registration", "new"],
         &["register"],
     ]);
-    let (port_ok, port_msg) = svc_cli_try(&[
+    if ok {
+        return (true, msg);
+    }
+
+    // If a stale/expired registration exists, warp-cli may require deleting it first.
+    if registration_needs_reset(&msg) {
+        let _ = svc_cli_try(&[
+            &["--accept-tos", "registration", "delete"],
+            &["registration", "delete"],
+        ]);
+        let (ok2, msg2) = svc_cli_try(&[
+            &["--accept-tos", "registration", "new"],
+            &["--accept-tos", "register"],
+            &["registration", "new"],
+            &["register"],
+        ]);
+        if ok2 {
+            return (true, msg2);
+        }
+        return (false, msg2);
+    }
+
+    // Already registered / not an error that needs a new registration.
+    let ml = msg.to_lowercase();
+    if ml.contains("already") || ml.contains("registered") {
+        return (true, msg);
+    }
+
+    (false, msg)
+}
+
+fn configure_unlimited_proxy() -> Result<String, String> {
+    // Give the service a moment to come up before client config.
+    // If it's already up (manual warp-svc), this is harmless.
+    thread::sleep(Duration::from_secs(1));
+
+    let (mut reg_ok, mut reg_msg) = ensure_registration();
+    let (mut port_ok, mut port_msg) = svc_cli_try(&[
         &["--accept-tos", "proxy", "port", "40000"],
         &["proxy", "port", "40000"],
     ]);
-    let (mode_ok, mode_msg) =
+    let (mut mode_ok, mut mode_msg) =
         svc_cli_try(&[&["--accept-tos", "mode", "proxy"], &["mode", "proxy"]]);
-    let (connect_ok, _connect_msg) = svc_cli_try(&[&["--accept-tos", "connect"], &["connect"]]);
+    let (mut connect_ok, _connect_msg) = svc_cli_try(&[&["--accept-tos", "connect"], &["connect"]]);
+
+    // Some warp-cli builds prompt for ToS interactively (blocking in GUI/no-tty).
+    // Auto-accept once, then retry configuration.
+    let needs_tos = [&reg_msg, &port_msg, &mode_msg]
+        .iter()
+        .any(|m| looks_like_tos_prompt(m))
+        || (!reg_ok && !port_ok && !mode_ok && !connect_ok);
+    if needs_tos && (!reg_ok || !port_ok || !mode_ok) {
+        let _ = accept_tos_prompt();
+        if !reg_ok {
+            let (ok, msg) = ensure_registration();
+            reg_ok = ok;
+            reg_msg = msg;
+        }
+        if !port_ok {
+            let (ok, msg) = svc_cli_try(&[
+                &["--accept-tos", "proxy", "port", "40000"],
+                &["proxy", "port", "40000"],
+            ]);
+            port_ok = ok;
+            port_msg = msg;
+        }
+        if !mode_ok {
+            let (ok, msg) = svc_cli_try(&[&["--accept-tos", "mode", "proxy"], &["mode", "proxy"]]);
+            mode_ok = ok;
+            mode_msg = msg;
+        }
+        if !connect_ok {
+            let (ok, msg) = svc_cli_try(&[&["--accept-tos", "connect"], &["connect"]]);
+            connect_ok = ok;
+            let _ = msg;
+        }
+    }
 
     if !warp_cli_exists() {
         return Err("`warp-cli` was not found. Install Unlimited first.".to_string());
