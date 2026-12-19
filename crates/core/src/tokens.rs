@@ -350,13 +350,13 @@ impl Drop for ChildGuard {
 }
 
 fn run_sse_loop() -> Result<(), String> {
-    if !crate::platform::command_exists("opencode") {
+    if !crate::opencode::opencode_exists() {
         return Err("opencode CLI not found; install it for token tracking".to_string());
     }
 
     // `opencode api get /api/event` discovers the running service URL/port and auth
     // automatically (cross-platform), unlike a hard-coded localhost port.
-    let mut child = Command::new("opencode")
+    let mut child = Command::new(crate::opencode::opencode_program())
         .args(["api", "get", "/api/event"])
         .stdout(Stdio::piped())
         .stderr(Stdio::null())

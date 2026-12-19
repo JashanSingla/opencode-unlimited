@@ -1,5 +1,6 @@
 use crate::config::OPENCODE_PROXY;
 use crate::platform::command_exists;
+use std::ffi::OsString;
 use std::process::Command;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -12,11 +13,69 @@ pub struct OpencodeConnectionReport {
     pub socket_check_tool: String,
 }
 
-fn run_cmd(program: &str, args: &[&str]) -> Result<String, String> {
+pub(crate) fn opencode_program() -> OsString {
+    if command_exists("opencode") {
+        return OsString::from("opencode");
+    }
+    #[cfg(windows)]
+    {
+        if let Some(home) = dirs::home_dir() {
+            let p = home.join(".opencode").join("bin").join("opencode.exe");
+            if p.exists() {
+                return p.into_os_string();
+            }
+        }
+        let candidates = [
+            r"C:\Program Files\opencode\opencode.exe",
+            r"C:\Program Files (x86)\opencode\opencode.exe",
+        ];
+        for c in candidates {
+            if std::path::Path::new(c).exists() {
+                return OsString::from(c);
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        if let Some(home) = dirs::home_dir() {
+            for rel in [
+                ".opencode/bin/opencode",
+                ".local/bin/opencode",
+                "bin/opencode",
+            ] {
+                let p = home.join(rel);
+                if p.exists() {
+                    return p.into_os_string();
+                }
+            }
+        }
+        for c in [
+            "/usr/local/bin/opencode",
+            "/usr/bin/opencode",
+            "/opt/homebrew/bin/opencode",
+        ] {
+            if std::path::Path::new(c).exists() {
+                return OsString::from(c);
+            }
+        }
+    }
+    OsString::from("opencode")
+}
+
+pub(crate) fn opencode_exists() -> bool {
+    let p = opencode_program();
+    if p == OsString::from("opencode") {
+        return command_exists("opencode");
+    }
+    std::path::Path::new(&p).exists()
+}
+
+fn run_cmd(program: &OsString, args: &[&str]) -> Result<String, String> {
+    let display = program.to_string_lossy().to_string();
     let out = Command::new(program)
         .args(args)
         .output()
-        .map_err(|e| format!("failed to run {}: {e}", program))?;
+        .map_err(|e| format!("failed to run {}: {e}", display))?;
     let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
     let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
     if out.status.success() {
@@ -24,25 +83,39 @@ fn run_cmd(program: &str, args: &[&str]) -> Result<String, String> {
     } else {
         let msg = if !stderr.is_empty() { stderr } else { stdout };
         Err(if msg.is_empty() {
-            format!("{} exited with {}", program, out.status)
+            format!("{} exited with {}", display, out.status)
         } else {
             msg
         })
     }
 }
 
+fn run_opencode(args: &[&str]) -> Result<String, String> {
+    run_cmd(&opencode_program(), args)
+}
+
 pub fn connect_opencode_proxy() -> Result<String, String> {
+    if !opencode_exists() {
+        return Err(
+            "OpenCode CLI not found. Install `opencode` and make sure it is in PATH.".to_string(),
+        );
+    }
     let proxy = OPENCODE_PROXY;
-    run_cmd("opencode", &["service", "set", "env", "HTTP_PROXY", proxy])?;
-    run_cmd("opencode", &["service", "set", "env", "HTTPS_PROXY", proxy])?;
-    run_cmd("opencode", &["service", "start"])?;
+    run_opencode(&["service", "set", "env", "HTTP_PROXY", proxy])?;
+    run_opencode(&["service", "set", "env", "HTTPS_PROXY", proxy])?;
+    run_opencode(&["service", "start"])?;
     Ok("Opencode connected to opencode unlimited".to_string())
 }
 
 pub fn disconnect_opencode_proxy() -> Result<String, String> {
-    let _ = run_cmd("opencode", &["service", "unset", "env", "HTTP_PROXY"]);
-    let _ = run_cmd("opencode", &["service", "unset", "env", "HTTPS_PROXY"]);
-    run_cmd("opencode", &["service", "start"])?;
+    if !opencode_exists() {
+        return Err(
+            "OpenCode CLI not found. Install `opencode` and make sure it is in PATH.".to_string(),
+        );
+    }
+    let _ = run_opencode(&["service", "unset", "env", "HTTP_PROXY"]);
+    let _ = run_opencode(&["service", "unset", "env", "HTTPS_PROXY"]);
+    run_opencode(&["service", "start"])?;
     Ok("Opencode disconnected from opencode unlimited".to_string())
 }
 
@@ -148,7 +221,7 @@ pub fn parse_env_lines(text: &str) -> Vec<String> {
 }
 
 fn read_service_env() -> Option<Vec<String>> {
-    let out = Command::new("opencode")
+    let out = Command::new(opencode_program())
         .args(["service", "get", "env"])
         .output()
         .ok()?;
@@ -285,7 +358,7 @@ fn socket_counts_for_pid(pid: u64) -> (bool, String, usize, usize) {
 }
 
 pub fn check_opencode_connection() -> Result<String, String> {
-    let info = run_cmd("opencode", &["api", "get", "/api/info"])
+    let info = run_opencode(&["api", "get", "/api/info"])
         .map_err(|e| format!("opencode service not reachable: {e}"))?;
     let pid = parse_opencode_pid(&info)?;
     let vars = read_pid_environ(pid)?;
