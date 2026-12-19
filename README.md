@@ -33,7 +33,7 @@
 
 <p>
   Each guide has one-line and multi-line commands for both the CLI + TUI binary and the Desktop GUI app.<br>
-  Latest release: <a href="https://github.com/JashanSingla/opencode-unlimited/releases/tag/v0.4.11">v0.4.11</a>
+  Latest release: <a href="https://github.com/JashanSingla/opencode-unlimited/releases/tag/v0.4.12">v0.4.12</a>
 </p>
 
 </div>

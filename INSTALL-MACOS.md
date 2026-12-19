@@ -1,6 +1,6 @@
 # Install on macOS
 
-Latest release: [v0.4.11](https://github.com/JashanSingla/opencode-unlimited/releases/tag/v0.4.11) · [all assets and SHA256SUMS](https://github.com/JashanSingla/opencode-unlimited/releases/tag/v0.4.11)
+Latest release: [v0.4.12](https://github.com/JashanSingla/opencode-unlimited/releases/tag/v0.4.12) · [all assets and SHA256SUMS](https://github.com/JashanSingla/opencode-unlimited/releases/tag/v0.4.12)
 
 Two separate packages are available:
 
@@ -18,13 +18,13 @@ Two separate packages are available:
 📋 **One-line command:**
 
 ```bash
-curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.11/opencode-unlimited-darwin-arm64.zip -o /tmp/opencode-unlimited.zip && unzip -o /tmp/opencode-unlimited.zip -d /tmp && sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
+curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.12/opencode-unlimited-darwin-arm64.zip -o /tmp/opencode-unlimited.zip && unzip -o /tmp/opencode-unlimited.zip -d /tmp && sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
 ```
 
 📋 **Multi-line commands:**
 
 ```bash
-curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.11/opencode-unlimited-darwin-arm64.zip -o /tmp/opencode-unlimited.zip
+curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.12/opencode-unlimited-darwin-arm64.zip -o /tmp/opencode-unlimited.zip
 unzip -o /tmp/opencode-unlimited.zip -d /tmp
 sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
 ```
@@ -34,13 +34,13 @@ sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
 📋 **One-line command:**
 
 ```bash
-curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.11/opencode-unlimited-darwin-x64.zip -o /tmp/opencode-unlimited.zip && unzip -o /tmp/opencode-unlimited.zip -d /tmp && sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
+curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.12/opencode-unlimited-darwin-x64.zip -o /tmp/opencode-unlimited.zip && unzip -o /tmp/opencode-unlimited.zip -d /tmp && sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
 ```
 
 📋 **Multi-line commands:**
 
 ```bash
-curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.11/opencode-unlimited-darwin-x64.zip -o /tmp/opencode-unlimited.zip
+curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.12/opencode-unlimited-darwin-x64.zip -o /tmp/opencode-unlimited.zip
 unzip -o /tmp/opencode-unlimited.zip -d /tmp
 sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
 ```
@@ -50,13 +50,13 @@ sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
 📋 **One-line command:**
 
 ```bash
-curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.11/opencode-unlimited-darwin-x64-baseline.zip -o /tmp/opencode-unlimited.zip && unzip -o /tmp/opencode-unlimited.zip -d /tmp && sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
+curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.12/opencode-unlimited-darwin-x64-baseline.zip -o /tmp/opencode-unlimited.zip && unzip -o /tmp/opencode-unlimited.zip -d /tmp && sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
 ```
 
 📋 **Multi-line commands:**
 
 ```bash
-curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.11/opencode-unlimited-darwin-x64-baseline.zip -o /tmp/opencode-unlimited.zip
+curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.12/opencode-unlimited-darwin-x64-baseline.zip -o /tmp/opencode-unlimited.zip
 unzip -o /tmp/opencode-unlimited.zip -d /tmp
 sudo install -m 755 /tmp/opencode-unlimited /usr/local/bin/opencode-unlimited
 ```
@@ -74,14 +74,14 @@ opencode-unlimited
 📋 **One-line command:**
 
 ```bash
-curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.11/opencode-unlimited-desktop-mac-arm64.dmg && open opencode-unlimited-desktop-mac-arm64.dmg
+curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.12/opencode-unlimited-desktop-mac-arm64.dmg && open opencode-unlimited-desktop-mac-arm64.dmg
 # Then drag opencode-unlimited-desktop.app into Applications
 ```
 
 📋 **Multi-line commands:**
 
 ```bash
-curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.11/opencode-unlimited-desktop-mac-arm64.dmg
+curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.12/opencode-unlimited-desktop-mac-arm64.dmg
 open opencode-unlimited-desktop-mac-arm64.dmg
 ```
 
@@ -90,14 +90,14 @@ open opencode-unlimited-desktop-mac-arm64.dmg
 📋 **One-line command:**
 
 ```bash
-curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.11/opencode-unlimited-desktop-mac-x64.dmg && open opencode-unlimited-desktop-mac-x64.dmg
+curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.12/opencode-unlimited-desktop-mac-x64.dmg && open opencode-unlimited-desktop-mac-x64.dmg
 # Then drag opencode-unlimited-desktop.app into Applications
 ```
 
 📋 **Multi-line commands:**
 
 ```bash
-curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.11/opencode-unlimited-desktop-mac-x64.dmg
+curl -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.12/opencode-unlimited-desktop-mac-x64.dmg
 open opencode-unlimited-desktop-mac-x64.dmg
 ```
 
@@ -106,14 +106,14 @@ open opencode-unlimited-desktop-mac-x64.dmg
 📋 **One-line command:**
 
 ```bash
-curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.11/opencode-unlimited-desktop-mac-arm64.zip -o /tmp/opencode-unlimited-desktop.zip && unzip -o /tmp/opencode-unlimited-desktop.zip -d /Applications
+curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.12/opencode-unlimited-desktop-mac-arm64.zip -o /tmp/opencode-unlimited-desktop.zip && unzip -o /tmp/opencode-unlimited-desktop.zip -d /Applications
 open /Applications/opencode-unlimited-desktop.app
 ```
 
 📋 **Multi-line commands:**
 
 ```bash
-curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.11/opencode-unlimited-desktop-mac-arm64.zip -o /tmp/opencode-unlimited-desktop.zip
+curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.12/opencode-unlimited-desktop-mac-arm64.zip -o /tmp/opencode-unlimited-desktop.zip
 unzip -o /tmp/opencode-unlimited-desktop.zip -d /Applications
 open /Applications/opencode-unlimited-desktop.app
 ```
@@ -123,13 +123,13 @@ open /Applications/opencode-unlimited-desktop.app
 📋 **One-line command:**
 
 ```bash
-curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.11/opencode-unlimited-desktop-mac-x64.zip -o /tmp/opencode-unlimited-desktop.zip && unzip -o /tmp/opencode-unlimited-desktop.zip -d /Applications
+curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.12/opencode-unlimited-desktop-mac-x64.zip -o /tmp/opencode-unlimited-desktop.zip && unzip -o /tmp/opencode-unlimited-desktop.zip -d /Applications
 ```
 
 📋 **Multi-line commands:**
 
 ```bash
-curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.11/opencode-unlimited-desktop-mac-x64.zip -o /tmp/opencode-unlimited-desktop.zip
+curl -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.12/opencode-unlimited-desktop-mac-x64.zip -o /tmp/opencode-unlimited-desktop.zip
 unzip -o /tmp/opencode-unlimited-desktop.zip -d /Applications
 ```
 

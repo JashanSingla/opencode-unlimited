@@ -1,6 +1,6 @@
 # Install on Windows
 
-Latest release: [v0.4.11](https://github.com/JashanSingla/opencode-unlimited/releases/tag/v0.4.11) · [all assets and SHA256SUMS](https://github.com/JashanSingla/opencode-unlimited/releases/tag/v0.4.11)
+Latest release: [v0.4.12](https://github.com/JashanSingla/opencode-unlimited/releases/tag/v0.4.12) · [all assets and SHA256SUMS](https://github.com/JashanSingla/opencode-unlimited/releases/tag/v0.4.12)
 
 Two separate packages are available:
 
@@ -18,13 +18,13 @@ Two separate packages are available:
 📋 **One-line command (PowerShell):**
 
 ```powershell
-curl.exe -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.11/opencode-unlimited-windows-x64.zip -o $env:TEMP\opencode-unlimited.zip; Expand-Archive -Force $env:TEMP\opencode-unlimited.zip $env:LOCALAPPDATA\opencode-unlimited; & "$env:LOCALAPPDATA\opencode-unlimited\opencode-unlimited.exe"
+curl.exe -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.12/opencode-unlimited-windows-x64.zip -o $env:TEMP\opencode-unlimited.zip; Expand-Archive -Force $env:TEMP\opencode-unlimited.zip $env:LOCALAPPDATA\opencode-unlimited; & "$env:LOCALAPPDATA\opencode-unlimited\opencode-unlimited.exe"
 ```
 
 📋 **Multi-line commands (PowerShell):**
 
 ```powershell
-curl.exe -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.11/opencode-unlimited-windows-x64.zip -o $env:TEMP\opencode-unlimited.zip
+curl.exe -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.12/opencode-unlimited-windows-x64.zip -o $env:TEMP\opencode-unlimited.zip
 Expand-Archive -Force $env:TEMP\opencode-unlimited.zip $env:LOCALAPPDATA\opencode-unlimited
 & "$env:LOCALAPPDATA\opencode-unlimited\opencode-unlimited.exe"
 ```
@@ -34,13 +34,13 @@ Expand-Archive -Force $env:TEMP\opencode-unlimited.zip $env:LOCALAPPDATA\opencod
 📋 **One-line command (PowerShell):**
 
 ```powershell
-curl.exe -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.11/opencode-unlimited-windows-arm64.zip -o $env:TEMP\opencode-unlimited.zip; Expand-Archive -Force $env:TEMP\opencode-unlimited.zip $env:LOCALAPPDATA\opencode-unlimited; & "$env:LOCALAPPDATA\opencode-unlimited\opencode-unlimited.exe"
+curl.exe -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.12/opencode-unlimited-windows-arm64.zip -o $env:TEMP\opencode-unlimited.zip; Expand-Archive -Force $env:TEMP\opencode-unlimited.zip $env:LOCALAPPDATA\opencode-unlimited; & "$env:LOCALAPPDATA\opencode-unlimited\opencode-unlimited.exe"
 ```
 
 📋 **Multi-line commands (PowerShell):**
 
 ```powershell
-curl.exe -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.11/opencode-unlimited-windows-arm64.zip -o $env:TEMP\opencode-unlimited.zip
+curl.exe -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.12/opencode-unlimited-windows-arm64.zip -o $env:TEMP\opencode-unlimited.zip
 Expand-Archive -Force $env:TEMP\opencode-unlimited.zip $env:LOCALAPPDATA\opencode-unlimited
 & "$env:LOCALAPPDATA\opencode-unlimited\opencode-unlimited.exe"
 ```
@@ -50,13 +50,13 @@ Expand-Archive -Force $env:TEMP\opencode-unlimited.zip $env:LOCALAPPDATA\opencod
 📋 **One-line command (PowerShell):**
 
 ```powershell
-curl.exe -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.11/opencode-unlimited-windows-x64-baseline.zip -o $env:TEMP\opencode-unlimited.zip; Expand-Archive -Force $env:TEMP\opencode-unlimited.zip $env:LOCALAPPDATA\opencode-unlimited; & "$env:LOCALAPPDATA\opencode-unlimited\opencode-unlimited.exe"
+curl.exe -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.12/opencode-unlimited-windows-x64-baseline.zip -o $env:TEMP\opencode-unlimited.zip; Expand-Archive -Force $env:TEMP\opencode-unlimited.zip $env:LOCALAPPDATA\opencode-unlimited; & "$env:LOCALAPPDATA\opencode-unlimited\opencode-unlimited.exe"
 ```
 
 📋 **Multi-line commands (PowerShell):**
 
 ```powershell
-curl.exe -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.11/opencode-unlimited-windows-x64-baseline.zip -o $env:TEMP\opencode-unlimited.zip
+curl.exe -fsSL https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.12/opencode-unlimited-windows-x64-baseline.zip -o $env:TEMP\opencode-unlimited.zip
 Expand-Archive -Force $env:TEMP\opencode-unlimited.zip $env:LOCALAPPDATA\opencode-unlimited
 & "$env:LOCALAPPDATA\opencode-unlimited\opencode-unlimited.exe"
 ```
@@ -68,13 +68,13 @@ Expand-Archive -Force $env:TEMP\opencode-unlimited.zip $env:LOCALAPPDATA\opencod
 📋 **One-line command (PowerShell):**
 
 ```powershell
-curl.exe -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.11/opencode-unlimited-desktop-win-x64.exe; .\opencode-unlimited-desktop-win-x64.exe
+curl.exe -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.12/opencode-unlimited-desktop-win-x64.exe; .\opencode-unlimited-desktop-win-x64.exe
 ```
 
 📋 **Multi-line commands (PowerShell):**
 
 ```powershell
-curl.exe -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.11/opencode-unlimited-desktop-win-x64.exe
+curl.exe -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.12/opencode-unlimited-desktop-win-x64.exe
 # Run the portable app
 .\opencode-unlimited-desktop-win-x64.exe
 ```
@@ -84,13 +84,13 @@ curl.exe -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/down
 📋 **One-line command (PowerShell):**
 
 ```powershell
-curl.exe -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.11/opencode-unlimited-desktop-win-arm64.exe; .\opencode-unlimited-desktop-win-arm64.exe
+curl.exe -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.12/opencode-unlimited-desktop-win-arm64.exe; .\opencode-unlimited-desktop-win-arm64.exe
 ```
 
 📋 **Multi-line commands (PowerShell):**
 
 ```powershell
-curl.exe -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.11/opencode-unlimited-desktop-win-arm64.exe
+curl.exe -fsSLO https://github.com/JashanSingla/opencode-unlimited/releases/download/v0.4.12/opencode-unlimited-desktop-win-arm64.exe
 # Run the portable app
 .\opencode-unlimited-desktop-win-arm64.exe
 ```
