@@ -157,6 +157,53 @@ fn run_opencode(args: &[&str]) -> Result<String, String> {
     run_cmd(&opencode_program(), args)
 }
 
+fn is_unknown_subcommand(msg: &str) -> bool {
+    let m = msg.to_lowercase();
+    m.contains("unrecognized subcommand")
+        || m.contains("unknown subcommand")
+        || m.contains("unknown command")
+        || m.contains("unrecognized command")
+        || m.contains("no such subcommand")
+        || m.contains("unexpected argument")
+}
+
+fn run_opencode_try(args_list: &[&[&str]]) -> Result<String, String> {
+    let mut last = String::new();
+    let mut best_meaningful: Option<String> = None;
+    for args in args_list {
+        match run_opencode(args) {
+            Ok(out) => return Ok(out),
+            Err(e) => {
+                if !is_unknown_subcommand(&e) && best_meaningful.is_none() {
+                    best_meaningful = Some(e.clone());
+                }
+                last = e;
+            }
+        }
+    }
+    Err(best_meaningful.unwrap_or(last))
+}
+
+fn set_service_env(name: &str, value: &str) -> Result<String, String> {
+    run_opencode_try(&[
+        &["service", "set", "env", name, value][..],
+        &["service", "env", "set", name, value][..],
+        &["service", "set-env", name, value][..],
+    ])
+}
+
+fn unset_service_env(name: &str) -> Result<String, String> {
+    run_opencode_try(&[
+        &["service", "unset", "env", name][..],
+        &["service", "env", "unset", name][..],
+        &["service", "unset-env", name][..],
+    ])
+}
+
+fn start_service() -> Result<String, String> {
+    run_opencode_try(&[&["service", "start"][..], &["service", "restart"][..]])
+}
+
 pub fn connect_opencode_proxy() -> Result<String, String> {
     if !opencode_exists() {
         return Err(
@@ -165,9 +212,19 @@ pub fn connect_opencode_proxy() -> Result<String, String> {
     }
     let proxy = OPENCODE_PROXY;
     // Configure the shared OpenCode background service (used by OpenCode CLI & Desktop).
-    run_opencode(&["service", "set", "env", "HTTP_PROXY", proxy])?;
-    run_opencode(&["service", "set", "env", "HTTPS_PROXY", proxy])?;
-    run_opencode(&["service", "start"])?;
+    // Try known command shapes across OpenCode versions.
+    set_service_env("HTTP_PROXY", proxy).map_err(|e| {
+        format!(
+            "failed to set OpenCode service HTTP_PROXY (shared CLI/Desktop service): {e}. Make sure `opencode` is on PATH and `opencode service set env HTTP_PROXY <url>` works."
+        )
+    })?;
+    set_service_env("HTTPS_PROXY", proxy).map_err(|e| {
+        format!(
+            "failed to set OpenCode service HTTPS_PROXY (shared CLI/Desktop service): {e}. Make sure `opencode` is on PATH and `opencode service set env HTTPS_PROXY <url>` works."
+        )
+    })?;
+    // Best-effort restart/start so new env is picked up.
+    let _ = start_service();
     Ok("OpenCode (CLI/Desktop) connected to opencode unlimited".to_string())
 }
 
@@ -177,9 +234,9 @@ pub fn disconnect_opencode_proxy() -> Result<String, String> {
             "OpenCode CLI not found. Install `opencode` (needed to configure OpenCode CLI/Desktop service) and make sure it is in PATH.".to_string(),
         );
     }
-    let _ = run_opencode(&["service", "unset", "env", "HTTP_PROXY"]);
-    let _ = run_opencode(&["service", "unset", "env", "HTTPS_PROXY"]);
-    run_opencode(&["service", "start"])?;
+    let _ = unset_service_env("HTTP_PROXY");
+    let _ = unset_service_env("HTTPS_PROXY");
+    let _ = start_service();
     Ok("OpenCode (CLI/Desktop) disconnected from opencode unlimited".to_string())
 }
 
@@ -197,7 +254,15 @@ pub fn parse_opencode_pid(info_json: &str) -> Result<u64, String> {
 pub fn has_proxy_env(vars: &[String], proxy: &str) -> bool {
     let http = format!("HTTP_PROXY={proxy}");
     let https = format!("HTTPS_PROXY={proxy}");
-    vars.iter().any(|v| v == &http) && vars.iter().any(|v| v == &https)
+    let http_l = http.to_lowercase();
+    let https_l = https.to_lowercase();
+    let has_http = vars
+        .iter()
+        .any(|v| v == &http || v.to_lowercase() == http_l);
+    let has_https = vars
+        .iter()
+        .any(|v| v == &https || v.to_lowercase() == https_l);
+    has_http && has_https
 }
 
 pub fn count_proxy_sockets_from_ss(ss_output: &str, pid: u64) -> (usize, usize) {
@@ -250,6 +315,11 @@ pub fn parse_env_lines(text: &str) -> Vec<String> {
         if line.is_empty() {
             continue;
         }
+        // Ignore common pretty-printed separators/noise.
+        let lower = line.to_lowercase();
+        if lower == "{" || lower == "}" || lower == "[" || lower == "]" {
+            continue;
+        }
 
         // KEY=VALUE
         if let Some((k, v)) = line.split_once('=') {
@@ -286,11 +356,12 @@ pub fn parse_env_lines(text: &str) -> Vec<String> {
 
 fn read_service_env() -> Option<Vec<String>> {
     // Prefer the actual v2 shape: `opencode service get env`
-    // Keep a few fallbacks for other/older builds.
+    // Keep fallbacks for other/older builds.
     for args in [
         &["service", "get", "env"][..],
         &["service", "env", "get"][..],
         &["service", "env", "list"][..],
+        &["service", "get-env"][..],
     ] {
         let out = Command::new(opencode_program()).args(args).output().ok();
         let Some(out) = out else {
@@ -301,9 +372,8 @@ fn read_service_env() -> Option<Vec<String>> {
         }
         let text = String::from_utf8_lossy(&out.stdout).to_string();
         let parsed = parse_env_lines(&text);
-        if !parsed.is_empty() || !text.trim().is_empty() {
-            return Some(parsed);
-        }
+        // Return parsed env when command succeeded (including empty config).
+        return Some(parsed);
     }
     None
 }
@@ -434,6 +504,33 @@ fn socket_counts_for_pid(pid: u64) -> (bool, String, usize, usize) {
 }
 
 pub fn check_opencode_connection() -> Result<String, String> {
+    // Fast path: check configured service env directly (works even if service isn't currently running).
+    if let Some(vars) = read_service_env() {
+        let env_ok = has_proxy_env(&vars, OPENCODE_PROXY);
+        if env_ok {
+            // Try to enrich with live service/socket info when available.
+            if let Ok(info) = run_opencode(&["api", "get", "/api/info"]) {
+                if let Ok(pid) = parse_opencode_pid(&info) {
+                    let (socket_check_available, socket_check_tool, proxied, direct) =
+                        socket_counts_for_pid(pid);
+                    return Ok(format_opencode_connection_report(
+                        &OpencodeConnectionReport {
+                            pid,
+                            env_ok,
+                            proxied,
+                            direct,
+                            socket_check_available,
+                            socket_check_tool,
+                        },
+                    ));
+                }
+            }
+            return Ok("YES :  Your Unlimited Connection Is Perfect".to_string());
+        }
+        // env is readable but proxy not set
+        return Ok("Connect Opencode To Opencode Unlimited".to_string());
+    }
+
     let info = run_opencode(&["api", "get", "/api/info"])
         .map_err(|e| format!("opencode service not reachable: {e}"))?;
     let pid = parse_opencode_pid(&info)?;
